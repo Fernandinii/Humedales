@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>MANUAL_DE_USUARIO.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="humedales-web---manual-de-usuariosistema-de-gestion-e-interpretacion-de-calidad-del-aguainstituto-tecnologico-de-villahermosa-itvhlaboratorio-ambiental">================================================================================
+HUMEDALES WEB - MANUAL DE USUARIO
+Sistema de Gestion e Interpretacion de Calidad del Agua
+Instituto Tecnologico de Villahermosa (ITVH)
+Laboratorio Ambiental</h1>
+<p>Version del documento : 1.0
+Dirigido a            : Administrador, Investigador y Tecnico del Laboratorio
+Ambiental del ITVH
+Alcance               : Uso operativo de la interfaz web actual del sistema
+Humedales Web (frontend React + API FastAPI).
+Ultima actualizacion  : Diciembre de 2026</p>
+<p>================================================================================</p>
+<ol>
+<li>INTRODUCCION Y PROPOSITO DEL SISTEMA
+================================================================================</li>
+</ol>
+<p>Humedales Web es una plataforma web para la gestion e interpretacion de la
+calidad del agua en humedales artificiales monitoreados con dispositivos IoT.
+El sistema recibe lecturas fisico-quimicas de nodos de monitoreo, las almacena
+en PostgreSQL, las clasifica frente a umbrales configurables, genera alertas y
+ofrece herramientas de analisis historico y predictivo.</p>
+<p>El sistema cubre las siguientes funciones principales:</p>
+<ul>
+<li>Autenticacion de usuarios con roles diferenciados (JWT + RBAC).</li>
+<li>Panel general (Dashboard) con indicadores, medidores instantaneos,
+tendencias y comparativas de calidad del agua.</li>
+<li>Historial de mediciones con filtros, busqueda y exportacion a CSV/Excel.</li>
+<li>Analisis predictivo con modelos de regresion temporal (Machine Learning).</li>
+<li>Gestion de alertas por lectura real y alertas preventivas generadas por ML.</li>
+<li>Administracion de la estructura fisica: humedales, contenedores, nodos IoT,
+sensores fisicos y umbrales especificos por sensor.</li>
+<li>Configuracion de rangos globales por parametro y administracion de usuarios.</li>
+</ul>
+<p>La informacion que se muestra proviene de la base de datos PostgreSQL
+&quot;humedales_db&quot; y de la API REST que expone el backend FastAPI. La interfaz se
+actualiza automaticamente mediante consultas periodicas (polling), por lo que
+no es necesario recargar la pagina para ver datos nuevos.</p>
+<h1 id="2-perfiles-de-usuario-y-permisos">================================================================================
+2. PERFILES DE USUARIO Y PERMISOS</h1>
+<p>El sistema tiene tres roles creados por el script de inicializacion
+(backend/scripts/seed_auth.py):</p>
+<p>Administrador
+Investigador
+Tecnico</p>
+<p>A continuacion se describe que puede hacer cada perfil dentro de la interfaz y
+que restricciones aplica el backend.</p>
+<hr>
+<h2 id="21-administrador">2.1 ADMINISTRADOR</h2>
+<p>Descripcion oficial del rol:
+&quot;Acceso total al sistema y administracion de usuarios&quot;.</p>
+<p>Puede:
+- Iniciar sesion y consultar todas las pantallas.
+- Crear y editar Humedales.
+- Crear y editar Contenedores.
+- Crear y editar Nodos IoT.
+- Crear y editar Sensores fisicos.
+- Vincular parametros a sensores y editar sus umbrales especificos
+(unidad, resolucion, minimo, maximo y estado activo).
+- Editar los rangos globales de los parametros (unidad de referencia,
+minimo y maximo).
+- Entrenar modelos de analisis predictivo y generar proyecciones.
+- Consultar modelos y predicciones generadas.
+- Consultar el historial de mediciones y exportarlo a CSV.
+- Consultar alertas y marcarlas como atendidas.
+- Crear usuarios, asignarles rol y activarlos o desactivarlos.
+- Consultar el catalogo de roles.
+- Ver los estados de salud de la API y de la base de datos.</p>
+<p>Restricciones:
+- No existe en la interfaz una opcion para eliminar usuarios, humedales,
+contenedores, nodos ni sensores. En su lugar se usa el campo &quot;Activo&quot;.
+- No existe en la interfaz una opcion para restablecer contrasenas de otros
+usuarios; el backend si lo permite mediante la API (campo usr_password en
+PATCH /api/v1/usuarios/{usr_id}).</p>
+<hr>
+<h2 id="22-investigador">2.2 INVESTIGADOR</h2>
+<p>Descripcion oficial del rol:
+&quot;Gestion de infraestructura, sensores y parametros&quot;.</p>
+<p>Puede:
+- Iniciar sesion y consultar todas las pantallas operativas.
+- Crear y editar Humedales.
+- Crear y editar Contenedores.
+- Crear y editar Nodos IoT.
+- Crear y editar Sensores fisicos.
+- Vincular parametros a sensores y editar umbrales especificos.
+- Editar los rangos globales de los parametros.
+- Entrenar modelos predictivos y generar proyecciones.
+- Consultar modelos, predicciones, historial y alertas.
+- Marcar alertas como atendidas.</p>
+<p>Restricciones:
+- No puede administrar usuarios ni consultar el listado de roles desde la
+interfaz. La seccion &quot;Administracion de usuarios&quot; solo se muestra al
+Administrador.
+- Las llamadas a GET /api/v1/usuarios y GET /api/v1/roles responden 403
+para este rol.</p>
+<hr>
+<h2 id="23-tecnico-del-laboratorio-ambiental">2.3 TECNICO DEL LABORATORIO AMBIENTAL</h2>
+<p>Descripcion oficial del rol:
+&quot;Consulta de informacion y seguimiento de alertas&quot;.</p>
+<p>Puede:
+- Iniciar sesion y consultar el Dashboard.
+- Consultar el historial de mediciones y exportarlo a CSV.
+- Consultar el analisis predictivo, los modelos y las proyecciones ya
+generadas.
+- Consultar la estructura de humedales, contenedores, nodos y sensores.
+- Consultar los rangos de parametros (en modo solo lectura).
+- Consultar alertas y marcarlas como atendidas.
+- Cambiar entre modo oscuro y modo claro.</p>
+<p>Restricciones:
+- No puede crear ni editar humedales, contenedores, nodos, sensores ni
+vinculos sensor-parametro. Los botones de alta y edicion no se muestran.
+- No puede editar rangos globales de parametros; los campos aparecen
+deshabilitados y con la etiqueta &quot;Solo lectura&quot;.
+- No puede entrenar modelos. El boton &quot;Entrenar y Generar Proyecciones&quot; no
+se muestra y el backend responde 403 si se invoca directamente.
+- No puede administrar usuarios ni roles.
+- No puede modificar la estructura fisica ni los umbrales de sensores.</p>
+<p>Nota sobre alertas:
+El endpoint de &quot;marcar atendida&quot; no restringe por rol en el backend. La
+interfaz permite la accion a cualquier usuario autenticado que tenga acceso
+a la pantalla de Alertas.</p>
+<hr>
+<h2 id="24-resumen-de-permisos-por-modulo">2.4 RESUMEN DE PERMISOS POR MODULO</h2>
+<p>Modulo / accion                     Admin   Investigador   Tecnico</p>
+<hr>
+<p>Dashboard (consulta)                  Si         Si           Si
+Historial (consulta + CSV)            Si         Si           Si
+Predictivo (consulta)                 Si         Si           Si
+Predictivo (entrenar)                 Si         Si           No
+Alertas (consultar/atender)           Si         Si           Si
+Estructura (consultar)                Si         Si           Si
+Estructura (crear/editar)             Si         Si           No
+Sensores y umbrales por sensor        Si         Si           No
+Parametros globales (editar)          Si         Si           No
+Usuarios y roles (administrar)        Si         No           No
+Configuracion (consulta)              Si         Si           Si</p>
+<p>================================================================================
+3. INICIO DE SESION (/login)</p>
+<p><img src="img/01_login.png" alt="Pantalla de inicio de sesión"></p>
+<p>================================================================================</p>
+<p>3.1 ACCESO A LA PANTALLA</p>
+<ol>
+<li>
+<p>Abra un navegador web moderno (Chrome, Edge, Firefox o Safari).</p>
+</li>
+<li>
+<p>Ingrese a la URL donde este publicado el frontend. En desarrollo local
+normalmente es:</p>
+<p>http://localhost:5173</p>
+</li>
+<li>
+<p>Si no tiene una sesion activa, el sistema redirige automaticamente a:</p>
+<p>http://localhost:5173/login</p>
+</li>
+</ol>
+<p>3.2 CREDENCIALES INICIALES</p>
+<p><img src="img/02_login_credenciales.png" alt="Formulario de inicio de sesión con credenciales"></p>
+<p>El script de inicializacion crea un usuario administrador con estas
+credenciales:</p>
+<pre><code>Correo electronico : admin@itvh.edu.mx
+Contrasena         : Admin1234!
+</code></pre>
+<p>Estas credenciales tambien se muestran en la parte inferior de la pantalla de
+inicio de sesion. Se recomienda cambiarlas despues de la primera puesta en
+marcha.</p>
+<p>3.3 PASOS PARA INICIAR SESION</p>
+<ol>
+<li>En el campo &quot;Correo electronico&quot; escriba el correo del usuario.
+El correo no distingue mayusculas de minusculas.</li>
+<li>En el campo &quot;Contrasena&quot; escriba la contrasena.</li>
+<li>Pulse el boton &quot;Iniciar sesion&quot;.</li>
+<li>Mientras se valida, el boton muestra el texto &quot;Verificando...&quot;.</li>
+<li>Si las credenciales son correctas, el sistema abre el Dashboard (/).</li>
+<li>Si son incorrectas, aparece un mensaje en rojo con el texto
+&quot;Correo o contrasena incorrectos&quot;.</li>
+</ol>
+<p>3.4 SESION, EXPIRACION Y CIERRE</p>
+<ul>
+<li>Al iniciar sesion, el navegador guarda el token JWT y los datos del usuario
+en el almacenamiento local (localStorage).</li>
+<li>El token tiene una vigencia de 120 minutos (2 horas). Al expirar, la
+siguiente peticion a la API falla y el sistema elimina la sesion; vuelva a
+iniciar sesion.</li>
+<li>Al recargar la pagina, el sistema valida la sesion contra el endpoint
+/api/v1/auth/me. Mientras lo hace muestra &quot;Verificando sesion...&quot;.</li>
+<li>Para cerrar sesion, use el boton &quot;Cerrar sesion&quot; en la parte inferior del
+menu lateral. El sistema borra el token y regresa a /login.</li>
+<li>Si un administrador desactiva un usuario, ese usuario ya no podra iniciar
+sesion ni continuar usando un token vigente.</li>
+</ul>
+<p>================================================================================
+4. DASHBOARD PRINCIPAL (/)</p>
+<p><img src="img/03_dashboard_general.png" alt="Dashboard principal"></p>
+<p>================================================================================</p>
+<p>4.1 PROPOSITO</p>
+<p>El Dashboard es la vista general del sistema. Presenta el estado de
+comunicacion con la API y la base de datos, los contadores generales, los
+medidores instantaneos de calidad del agua, las graficas de tendencia y la
+lista de humedales registrados.</p>
+<p>Todos los bloques se actualizan automaticamente cada 10 segundos. El boton
+&quot;Actualizar&quot; fuerza una recarga inmediata de todas las consultas.</p>
+<p>4.2 BARRA DE ESTADO (SALUD DEL SISTEMA)</p>
+<p><img src="img/04_dashboard_estado.png" alt="Indicador de estado de la API y la base de datos"></p>
+<p>En la esquina superior derecha se muestra una insignia:</p>
+<pre><code>- Verde: &quot;API: v1.0.0 | DB: connected&quot;
+  Indica que la API responde y que la base de datos esta conectada.
+
+- Roja: &quot;Desconectado de API&quot;
+  Indica que no se pudo consultar /api/v1/health. Revise que el backend
+  FastAPI este ejecutandose en http://localhost:8000.
+
+- Gris: &quot;Verificando sistema...&quot;
+  La consulta inicial aun esta en curso.
+</code></pre>
+<p>Si hay un error de comunicacion, aparece ademas una franja roja con el
+mensaje &quot;No se pudo establecer comunicacion con el servidor&quot; y el detalle
+tecnico. En ese caso confirme la URL de la API y el estado del backend.</p>
+<p>4.3 TARJETAS DE CONTADORES</p>
+<p><img src="img/05_dashboard_contadores.png" alt="Tarjetas de contadores generales"></p>
+<p>El Dashboard muestra cuatro tarjetas:</p>
+<pre><code>Humedales
+  Numero de registros en la tabla humedal. Texto: &quot;Sistemas artificiales&quot;.
+
+Contenedores
+  Numero de registros en la tabla contenedor. Texto: &quot;Secciones /
+  estanques&quot;.
+
+Nodos de Monitoreo
+  Numero de registros en la tabla nodo. Texto: &quot;Dispositivos IoT activos&quot;.
+
+Mediciones Registradas
+  Total de filas en la tabla lectura. Texto: &quot;Lecturas fisico-quimicas&quot;.
+</code></pre>
+<p>Estos contadores reflejan todos los registros existentes, no solo los
+activos ni los de las ultimas horas.</p>
+<p>4.4 PANEL DE CALIDAD DEL AGUA</p>
+<p><img src="img/06_dashboard_panel_calidad.png" alt="Panel de calidad del agua con medidores y gráficas"></p>
+<p>Debajo de los contadores se encuentra el &quot;Panel de calidad del agua&quot;, que
+incluye medidores instantaneos (gauges) y dos graficas.</p>
+<p>4.4.1 Medidores instantaneos (WaterGauge)</p>
+<p><img src="img/07_dashboard_medidores_echarts.png" alt="Medidores instantáneos construidos con ECharts"></p>
+<pre><code>Se muestran tres medidores construidos con Apache ECharts:
+
+  - pH del agua
+      Escala visual 0 a 14.
+      Franja optima resaltada en verde: 6.5 a 8.5.
+      Valor con 2 decimales.
+
+  - Temperatura del agua
+      Escala visual 0 a 45 grados Celsius.
+      Rango operativo resaltado en verde: 18 a 30 grados Celsius.
+      Valor con 1 decimal.
+
+  - Conductividad / TDS
+      Si hay conductividad disponible, muestra conductividad electrica
+      en microsiemens por centimetro (uS/cm), escala 0 a 2000 y franja
+      optima 200 a 1000.
+      Si no hay conductividad pero si TDS, muestra &quot;Solidos disueltos
+      (TDS)&quot; en ppm, escala 0 a 1000 y franja optima 0 a 500.
+
+Cada medidor muestra una etiqueta de estado:
+
+  - &quot;Optimo&quot; (verde): el valor esta dentro de la franja optima.
+  - &quot;Fuera de rango&quot; (rojo): el valor esta fuera de la franja.
+  - &quot;Sin datos&quot; (gris): no hay lecturas recientes del parametro.
+
+Importante: las franjas optimas de los medidores son valores visuales
+predefinidos en la interfaz. Los umbrales que generan estados de
+&quot;fuera_rango&quot; y alertas reales son los configurados en el parametro o en el
+sensor, no la franja visual del medidor.
+</code></pre>
+<p>4.4.2 Grafica &quot;Tendencia del parametro&quot; (QualityTrendChart)</p>
+<p><img src="img/08_dashboard_tendencia.png" alt="Gráfica de tendencia del parámetro con umbrales"></p>
+<pre><code>- Muestra la serie historica de las lecturas recibidas.
+- Puede cambiar de parametro con el selector: pH, Temperatura, Turbidez,
+  Solidos disueltos (TDS) o Conductividad.
+- La linea se dibuja suavizada y con area de relleno.
+- Se agregan dos lineas punteadas de umbral: minimo y maximo. Estos valores
+  se toman de la configuracion global del parametro (tabla parametro). Si
+  el parametro no tiene rango configurado, se usan valores por defecto de
+  la interfaz.
+- El eje horizontal es de tipo tiempo y se puede hacer zoom con la rueda
+  del raton o gesto equivalente.
+- El tooltip muestra fecha, valor y rango.
+</code></pre>
+<p>4.4.3 Grafica &quot;Turbidez vs TDS&quot; (QualityComparisonChart)</p>
+<p><img src="img/09_dashboard_comparativa.png" alt="Gráfica comparativa de turbidez y TDS"></p>
+<pre><code>- Muestra una comparativa de barras de los ultimos 8 registros que tengan
+  turbidez o TDS.
+- Usa dos ejes verticales: NTU para turbidez y ppm para TDS.
+- Permite comparar visualmente ambas variables en el tiempo.
+- Si no hay lecturas de turbidez ni TDS, muestra &quot;Sin lecturas de turbidez
+  o TDS.&quot;.
+</code></pre>
+<p>4.4.4 Datos utilizados</p>
+<pre><code>- El panel consume las ultimas 150 lecturas de la tabla lectura mediante
+  GET /api/v1/mediciones/graficas?limit=150.
+- Muestra &quot;Ultima lectura: &lt;fecha&gt;&quot; con formato en espanol, por ejemplo
+  &quot;2 dic 2026, 10:30 a.m.&quot;.
+- Si no hay lecturas, muestra &quot;Sin lecturas registradas&quot;.
+</code></pre>
+<p>4.5 LISTADO DE HUMEDALES REGISTRADOS</p>
+<p><img src="img/10_dashboard_humedales.png" alt="Listado de humedales registrados en el Dashboard"></p>
+<p>En la parte inferior del Dashboard se listan los humedales en tarjetas. Cada
+tarjeta muestra:</p>
+<pre><code>- Nombre del humedal.
+- Etiqueta &quot;Activo&quot; o &quot;Inactivo&quot;.
+- Descripcion (o &quot;Sin descripcion detallada.&quot;).
+- Ubicacion, si esta registrada.
+- Coordenadas (latitud, longitud), si ambas estan registradas.
+</code></pre>
+<p>Si no hay humedales, se muestra un mensaje indicando que la tabla humedal
+esta vacia o no hay registros. Para crear uno, vaya a la pantalla
+&quot;Humedales y Nodos&quot; (solo Administrador o Investigador).</p>
+<p>================================================================================
+5. HISTORIAL DE MEDICIONES (/historial)</p>
+<p><img src="img/11_historial_general.png" alt="Pantalla de Historial de Mediciones"></p>
+<p>================================================================================</p>
+<p>5.1 PROPOSITO</p>
+<p>Permite consultar los detalles de las lecturas fisico-quimicas almacenadas,
+filtrarlas, buscarlas y exportarlas a un archivo CSV compatible con Excel.</p>
+<p>La pantalla lee los datos de la tabla detalle_lectura (modelo EAV) y los
+presenta una fila por parametro medido. Cada lectura de paquete puede producir
+varios registros de detalle, uno por parametro.</p>
+<p>5.2 CONTROLES DISPONIBLES</p>
+<p><img src="img/12_historial_filtros.png" alt="Filtros, buscador y botones del Historial"></p>
+<ul>
+<li>
+<p>Selector &quot;Todos los parametros&quot; / parametro
+Filtra por un parametro del catalogo activo (pH, temperatura, turbidez,
+TDS, conductividad, oxigeno, salinidad, resistividad o potencial).
+Al elegir uno, el backend recibe par_id y devuelve solo ese parametro.</p>
+</li>
+<li>
+<p>Selector de cantidad de registros
+Opciones: 50, 100, 200 o 500 registros.
+Valor inicial: 100.</p>
+</li>
+<li>
+<p>Buscador de texto
+Filtra en el navegador sobre los registros ya cargados. Busca en:
+- Nombre del parametro.
+- Codigo del parametro.
+- Valor numerico o de texto.
+No distingue mayusculas de minusculas.</p>
+</li>
+<li>
+<p>Boton &quot;Exportar Reporte (CSV)&quot;
+Genera y descarga un archivo CSV con los registros actualmente
+filtrados por el buscador. Si no hay registros, el boton esta
+deshabilitado.</p>
+</li>
+<li>
+<p>Boton &quot;Actualizar&quot;
+Fuerza la recarga inmediata de parametros y detalles.</p>
+</li>
+<li>
+<p>Actualizacion automatica
+La pantalla se refresca cada 10 segundos.</p>
+</li>
+</ul>
+<p>5.3 FILTRO POR NODO</p>
+<p>El endpoint del backend acepta el parametro nod_id para filtrar por nodo.
+Sin embargo, la version actual de la pantalla de Historial no muestra un
+selector de nodo; solo expone filtro por parametro, cantidad de registros y
+busqueda de texto. Si necesita filtrar por nodo, use la API directamente o
+solicite la ampliacion de la interfaz.</p>
+<p>5.4 TABLA DE RESULTADOS</p>
+<p><img src="img/13_historial_tabla.png" alt="Tabla de resultados del Historial"></p>
+<p>Columnas mostradas:</p>
+<pre><code>ID Detalle
+  Identificador det_id del registro de detalle_lectura.
+
+Parametro
+  Nombre del parametro y, entre parentesis, su codigo. Si no se encuentra
+  el nombre, muestra &quot;Parametro #&lt;id&gt;&quot;.
+
+Valor
+  Valor numerico con 2 decimales si existe; si no, valor de texto; si no,
+  &quot;Si&quot; o &quot;No&quot; para valores booleanos.
+
+Unidad
+  Unidad registrada para el detalle (por ejemplo pH, grados C, NTU, ppm,
+  uS/cm) o &quot;-&quot; si no tiene.
+
+Estado
+  Estado calculado al momento de la ingesta. Los valores principales son:
+    - valido     : el valor esta dentro del rango permitido.
+    - fuera_rango: el valor esta por debajo del minimo o por encima del
+                   maximo permitido.
+  La interfaz tambien considera como normales los estados &quot;ok&quot; y &quot;normal&quot;
+  para compatibilidad. Los estados distintos de valido/ok se muestran con
+  color ambar.
+
+Fecha / Hora
+  Fecha de creacion del detalle (det_creado_at) en formato local, o &quot;N/D&quot;
+  si no esta disponible.
+</code></pre>
+<p>En la cabecera de la tabla se indica el numero de resultados mostrados.</p>
+<p>5.5 EXPORTACION CSV PARA EXCEL</p>
+<p><img src="img/14_historial_exportar.png" alt="Botón de exportación a CSV resaltado"></p>
+<p>El archivo se genera en el navegador, sin enviar datos a otro servidor.</p>
+<ul>
+<li>
+<p>Nombre del archivo:
+reporte_mediciones_AAAA-MM-DD.csv
+Ejemplo: reporte_mediciones_2026-12-02.csv</p>
+</li>
+<li>
+<p>Codificacion:
+UTF-8 con BOM, para que Excel reconozca correctamente acentos y
+caracteres especiales.</p>
+</li>
+<li>
+<p>Separador:
+Coma (,). Los valores que contienen comas, comillas o saltos de linea se
+escapan correctamente.</p>
+</li>
+<li>
+<p>Columnas exportadas:
+ID Detalle, Parametro, Codigo, Valor, Unidad, Estado, Fecha / Hora.</p>
+</li>
+<li>
+<p>Alcance:
+Se exportan unicamente las filas visibles despues del filtro de busqueda
+y del filtro de parametro aplicado. El limite de registros tambien
+aplica.</p>
+</li>
+</ul>
+<p>Pasos recomendados:
+1. Seleccione el parametro y la cantidad de registros.
+2. Escriba un termino de busqueda si desea acotar.
+3. Pulse &quot;Exportar Reporte (CSV)&quot;.
+4. Abra el archivo con Excel o LibreOffice Calc.
+5. Si Excel muestra los acentos incorrectos, use &quot;Datos &gt; Desde texto/CSV&quot;
+y seleccione codificacion UTF-8.</p>
+<p>5.6 CASOS SIN DATOS</p>
+<p>Si no hay registros, la tabla muestra &quot;No se encontraron registros de
+mediciones.&quot; y sugiere verificar los filtros o la existencia de datos en la
+tabla detalle_lectura.</p>
+<p>================================================================================
+6. ANALISIS PREDICTIVO (/predictivo)</p>
+<p><img src="img/15_predictivo_general.png" alt="Pantalla de Análisis Predictivo"></p>
+<p>================================================================================</p>
+<p>6.1 PROPOSITO</p>
+<p>La pantalla de Analisis Predictivo permite visualizar la serie historica de
+un parametro y su proyeccion futura generada por modelos de regresion
+temporal. Tambien permite entrenar nuevos modelos (solo Administrador e
+Investigador) y consultar el catalogo de modelos y las predicciones
+almacenadas.</p>
+<p>6.2 SELECTORES SUPERIORES</p>
+<p><img src="img/16_predictivo_selectores.png" alt="Selectores de nodo, parámetro y recarga"></p>
+<ul>
+<li>
+<p>Selector de nodo
+Lista todos los nodos registrados con el formato
+&quot;CODIGO . Nombre&quot;. Si no hay nodos, muestra &quot;Sin nodos&quot;.
+Al cambiar de nodo se consultan sus predicciones e historial.</p>
+</li>
+<li>
+<p>Selector de parametro
+Opciones fijas de la interfaz: pH, Temperatura, Turbidez, TDS y
+Conductividad. El parametro seleccionado controla la grafica y la tabla
+de proyecciones.</p>
+</li>
+<li>
+<p>Boton de recarga (icono de refresco)
+Vuelve a consultar modelos, predicciones e historial.</p>
+</li>
+<li>
+<p>Boton &quot;Entrenar y Generar Proyecciones&quot;
+Solo visible para Administrador e Investigador. Entrena modelos para el
+nodo seleccionado y genera proyecciones.</p>
+</li>
+</ul>
+<p>6.3 COMO ENTRENAR MODELOS</p>
+<p><img src="img/17_predictivo_entrenar.png" alt="Botón Entrenar y Generar Proyecciones resaltado"></p>
+<p>Requisitos:
+- Haber iniciado sesion como Administrador o Investigador.
+- Que el nodo tenga al menos 2 lecturas historicas por parametro. Si un
+parametro tiene menos, se omite y se informa en el resultado.
+- Que los parametros esten activos en el catalogo.</p>
+<p>Pasos:
+1. Seleccione el nodo en el selector.
+2. Pulse &quot;Entrenar y Generar Proyecciones&quot;.
+3. Espere mientras el boton muestra &quot;Entrenando...&quot;.
+4. Al finalizar aparece un panel verde &quot;Entrenamiento completado&quot; con:
+- Cantidad de modelos entrenados.
+- Cantidad de proyecciones generadas.
+- Cantidad de alertas preventivas generadas.
+- Detalle por parametro: estado (entrenado, omitido o error),
+mensaje, R2, intervalo estimado, predicciones y alertas.
+5. Las tablas de modelos y proyecciones se actualizan automaticamente.</p>
+<p>Comportamiento real del boton:
+- La interfaz envia nod_id y horizonte = 12.
+- No envia una lista de parametros, por lo que el backend entrena los cinco
+parametros por defecto: PH, TEMPERATURA, TURBIDEZ, TDS y CONDUCTIVIDAD.
+- El resultado puede incluir parametros omitidos si no hay suficientes
+lecturas.</p>
+<p>Interpretacion del resultado:
+- &quot;entrenado&quot;: el modelo se creo y se guardaron proyecciones.
+- &quot;omitido&quot;: no habia suficientes lecturas o el parametro no existe/esta
+inactivo.
+- &quot;error&quot;: ocurrio un problema controlado al entrenar ese parametro; los
+demas parametros pueden haberse entrenado correctamente.</p>
+<p>6.4 GRAFICA &quot;CURVA HISTORICA Y PROYECCION&quot;</p>
+<p><img src="img/18_predictivo_grafica.png" alt="Gráfica de curva histórica y proyección"></p>
+<p>La grafica combina dos series:</p>
+<pre><code>- Historico real (linea solida del color del parametro)
+    Ultimas 200 lecturas del nodo para el parametro seleccionado.
+
+- Proyeccion (linea punteada ambar)
+    Valores futuros devueltos por el modelo. La linea se conecta con el
+    ultimo punto historico para mantener continuidad visual.
+</code></pre>
+<p>Elementos adicionales:
+- Lineas punteadas rojas de minimo y maximo del parametro, si estan
+configurados.
+- Tooltip con fecha, valor y unidad.
+- Leyenda &quot;Historico&quot; y &quot;Proyeccion&quot;.
+- Eje horizontal temporal.</p>
+<p>Si no hay datos historicos ni proyecciones, se muestra un mensaje. Si el
+usuario puede entrenar, se sugiere usar el boton de entrenamiento; si no,
+sugiere solicitar el modelo a un Administrador o Investigador.</p>
+<p>6.5 TARJETAS RESUMEN</p>
+<ul>
+<li>Modelos registrados: total de filas en modelo_ml.</li>
+<li>Proyecciones: cantidad de predicciones del nodo y parametro seleccionados.</li>
+<li>Confianza promedio: promedio de pre_confianza de las proyecciones, en
+porcentaje con un decimal.</li>
+<li>Fuera de rango: cantidad de proyecciones cuyo valor esta fuera del minimo o
+maximo global del parametro.</li>
+</ul>
+<p>6.6 INDICE DE CONFIANZA</p>
+<p>Cada proyeccion tiene un valor de confianza entre 0 y 1 (0% a 100%). Se
+calcula a partir de:</p>
+<pre><code>- La calidad del ajuste del modelo (R2).
+- La cantidad de muestras historicas disponibles (hasta 24 muestras).
+- Un factor de decaimiento de 0.985 por cada intervalo proyectado, de modo
+  que las proyecciones mas lejanas tienen menor confianza.
+</code></pre>
+<p>En la tabla de proyecciones la confianza se muestra como barra y porcentaje:</p>
+<pre><code>- Verde: confianza &gt;= 70%.
+- Ambar: confianza &gt;= 40% y &lt; 70%.
+- Rojo: confianza &lt; 40%.
+</code></pre>
+<p>Una confianza baja no significa que el dato sea invalido, sino que la
+proyeccion es menos confiable. Interprete siempre la curva junto con el
+historico reciente y las alertas.</p>
+<p>6.7 TABLA &quot;MODELOS DE MACHINE LEARNING&quot;</p>
+<p><img src="img/19_predictivo_modelos.png" alt="Tabla de modelos de Machine Learning"></p>
+<p>Columnas:</p>
+<pre><code>- Modelo: nombre del modelo y descripcion.
+- Version: version con formato vAAAAMMDDHHMMSS.
+- Algoritmo: &quot;Ridge (regresion con rezagos temporales)&quot; o
+  &quot;Ridge (tendencia temporal)&quot;.
+- Entrenado: fecha y hora de entrenamiento.
+- Estado: Activo o Inactivo.
+- Artefacto: ruta relativa del archivo .joblib, por ejemplo
+  ml_models/pred_NODO-DEMO-01_PH.joblib.
+</code></pre>
+<p>Si no hay modelos, muestra &quot;Aun no hay modelos entrenados en la tabla
+modelo_ml.&quot;.</p>
+<p>6.8 TABLA &quot;PROYECCIONES GENERADAS&quot;</p>
+<p><img src="img/20_predictivo_proyecciones.png" alt="Tabla de proyecciones generadas"></p>
+<p>Columnas:</p>
+<pre><code>- Fecha objetivo: momento futuro al que corresponde la prediccion.
+- Valor predicho: valor numerico con 3 decimales. Si esta fuera del rango
+  global se marca con la etiqueta &quot;fuera de rango&quot; en rojo.
+- Unidad: unidad de referencia del parametro.
+- Confianza: barra y porcentaje.
+- Modelo: identificador del modelo (pre_mod_id).
+- Generado: fecha y hora en que se genero la prediccion.
+</code></pre>
+<p>Las proyecciones se reemplazan cada vez que se reentrena el mismo nodo y
+parametro, de modo que la tabla siempre muestra la version mas reciente.</p>
+<p>6.9 ALERTAS PREVENTIVAS</p>
+<p>Si alguna proyeccion queda fuera del rango global del parametro, el sistema
+genera una alerta preventiva de tipo &quot;prediccion_fuera_rango&quot;. Estas alertas
+aparecen en el modulo de Alertas y pueden marcarse como atendidas. Antes de
+un nuevo entrenamiento, el sistema elimina las alertas preventivas pendientes
+del mismo parametro y nodo para evitar duplicados.</p>
+<p>================================================================================
+7. MODULO DE ALERTAS (/alertas)</p>
+<p><img src="img/21_alertas_general.png" alt="Módulo de Alertas"></p>
+<p>================================================================================</p>
+<p>7.1 PROPOSITO</p>
+<p>Centraliza las anomalias detectadas por el sistema. Existen dos origenes:</p>
+<pre><code>- Alertas por lectura real
+    Se generan durante la ingesta cuando un valor medido queda fuera del
+    rango permitido. Tipo: &quot;fuera_de_rango&quot;.
+
+- Alertas preventivas por Machine Learning
+    Se generan al entrenar modelos, cuando una proyeccion futura queda
+    fuera del rango global del parametro. Tipo: &quot;prediccion_fuera_rango&quot;.
+</code></pre>
+<p>7.2 FILTROS Y CONTROLES</p>
+<p><img src="img/22_alertas_filtros.png" alt="Filtros y controles de Alertas"></p>
+<ul>
+<li>
+<p>Selector de estado:
+&quot;Todas las alertas&quot;, &quot;Pendientes&quot; o &quot;Atendidas&quot;.
+El filtro se envia al backend mediante el parametro estado.</p>
+</li>
+<li>
+<p>Boton &quot;Actualizar&quot;:
+Recarga inmediata de alertas.</p>
+</li>
+<li>
+<p>Actualizacion automatica cada 10 segundos.</p>
+</li>
+</ul>
+<p>7.3 TARJETA DE ALERTA</p>
+<p><img src="img/23_alertas_tarjeta.png" alt="Tarjeta de alerta con severidad y estado"></p>
+<p>Cada alerta muestra:</p>
+<pre><code>- Titulo (ale_titulo).
+- Insignia de severidad.
+- Etiqueta de estado (pendiente o atendida).
+- Descripcion, con las fechas ISO convertidas a formato legible.
+- Fecha de generacion.
+- Fecha de atencion, si ya fue atendida.
+- Boton &quot;Marcar Atendida&quot; si esta pendiente.
+- Insignia &quot;Atendida&quot; si ya fue atendida.
+</code></pre>
+<p>7.4 SEVERIDADES</p>
+<p>El backend asigna severidad a las alertas por lectura real:</p>
+<pre><code>- critica: el exceso respecto al limite es igual o mayor al 15%.
+- alta: el exceso es menor al 15%.
+</code></pre>
+<p>Para alertas predictivas, la severidad es &quot;critica&quot; si al menos una
+proyeccion tiene severidad critica; en caso contrario es &quot;alta&quot;.</p>
+<p>La interfaz agrupa las severidades para mostrarlas:</p>
+<pre><code>- Critico:
+    valores criticos, critica, alta, danger o high.
+    Color rojo e icono de escudo.
+
+- Advertencia:
+    valores advertencia, warning o medio.
+    Color ambar e icono de triangulo.
+
+- Informativo:
+    cualquier otro valor.
+    Color cian e icono de informacion.
+</code></pre>
+<p>Nota: una alerta de severidad &quot;alta&quot; se muestra visualmente como &quot;Critico&quot;
+en la interfaz. El valor exacto se conserva en la base de datos.</p>
+<p>7.5 FLUJO PARA MARCAR UNA ALERTA COMO ATENDIDA</p>
+<p><img src="img/24_alertas_marcar_atendida.png" alt="Botón Marcar Atendida resaltado"></p>
+<ol>
+<li>Entre a &quot;Alertas&quot; desde el menu lateral.</li>
+<li>Localice la alerta pendiente.</li>
+<li>Pulse &quot;Marcar Atendida&quot;.</li>
+<li>El boton muestra un indicador de carga mientras se actualiza.</li>
+<li>El sistema llama a PATCH /api/v1/alertas/{ale_id}/atender.</li>
+<li>La alerta cambia a estado &quot;atendida&quot;, se registra la fecha de atencion y
+se muestra la insignia verde &quot;Atendida&quot;.</li>
+<li>Si ocurre un error, se registra en la consola del navegador y la alerta
+permanece pendiente. Puede reintentar.</li>
+</ol>
+<p>Las alertas atendidas siguen visibles si el filtro es &quot;Todas&quot; o &quot;Atendidas&quot;.
+No se eliminan del historial.</p>
+<p>7.6 INTERPRETACION PRACTICA</p>
+<ul>
+<li>Una alerta por lectura real indica que el agua medida salio del rango
+configurado. Verifique el sensor, la calibracion y las condiciones del
+humedal.</li>
+<li>Una alerta preventiva indica que, si la tendencia continua, el parametro
+podria salir del rango en el futuro. No es una medicion real; es una
+proyeccion.</li>
+<li>Atender una alerta no corrige la causa; solo registra que el equipo tomo
+conocimiento del evento. Documente la accion realizada en los registros
+del laboratorio.</li>
+</ul>
+<p>================================================================================
+8. HUMEDALES Y NODOS (/estructura)</p>
+<p><img src="img/25_estructura_general.png" alt="Pantalla de Humedales y Nodos"></p>
+<p>================================================================================</p>
+<p>8.1 PROPOSITO</p>
+<p>Permite consultar y administrar la estructura fisica del sistema:</p>
+<pre><code>Humedal
+  Sistema artificial de tratamiento o monitoreo.
+
+Contenedor
+  Seccion, estanque o compartimento dentro de un humedal. Es opcional
+  para un nodo.
+
+Nodo IoT
+  Dispositivo de monitoreo asociado a un humedal y, opcionalmente, a un
+  contenedor. Tiene un codigo unico usado en la ingesta.
+
+Sensor fisico
+  Dispositivo instalado en un nodo. Puede medir uno o varios parametros.
+
+Sensor-Parametro
+  Vinculo entre un sensor y un parametro del catalogo, con unidad,
+  resolucion y umbrales especificos.
+</code></pre>
+<p>8.2 PERMISOS EN LA PANTALLA</p>
+<ul>
+<li>
+<p>Administrador e Investigador:
+Ven los botones &quot;Nuevo Humedal&quot;, &quot;Editar&quot;, &quot;Contenedor&quot;, &quot;Nodo&quot;,
+&quot;Sensor&quot; y &quot;Parametros&quot;.</p>
+</li>
+<li>
+<p>Tecnico:
+Solo consulta. No se muestran botones de alta ni edicion.</p>
+</li>
+</ul>
+<p>8.3 CONTADORES SUPERIORES</p>
+<p>La pantalla muestra cuatro tarjetas: Humedales, Contenedores, Nodos y
+Sensores, con el total de registros cargados.</p>
+<p>8.4 ESTRUCTURA VISUAL</p>
+<p><img src="img/26_estructura_humedal.png" alt="Estructura del humedal con contenedores, nodos y sensores"></p>
+<p>Cada humedal se muestra en una seccion con:</p>
+<pre><code>- Nombre, estado Activo/Inactivo, descripcion y ubicacion.
+- Botones &quot;Editar&quot;, &quot;Contenedor&quot; y &quot;Nodo&quot; (si tiene permiso).
+- Columna de Contenedores del humedal.
+- Columna de Nodos del humedal, con sus sensores y botones de accion.
+</code></pre>
+<p>Los nodos se filtran por humedal; los contenedores se filtran por humedal;
+los sensores se filtran por nodo.</p>
+<p>8.5 CREAR UN HUMEDAL</p>
+<p><img src="img/27_estructura_nuevo_humedal.png" alt="Modal para crear un nuevo humedal"></p>
+<ol>
+<li>Pulse &quot;Nuevo Humedal&quot;.</li>
+<li>Complete el formulario:
+<ul>
+<li>Nombre (obligatorio).</li>
+<li>Descripcion.</li>
+<li>Ubicacion.</li>
+<li>Latitud (grados decimales, entre -90 y 90).</li>
+<li>Longitud (grados decimales, entre -180 y 180).</li>
+<li>Activo (casilla marcada por defecto).</li>
+</ul>
+</li>
+<li>Pulse &quot;Guardar&quot;.</li>
+<li>El modal se cierra y la lista se actualiza.</li>
+</ol>
+<p>Para editar, use el boton &quot;Editar&quot; en la tarjeta del humedal. Los campos se
+precargan con los valores actuales.</p>
+<p>8.6 CREAR UN CONTENEDOR</p>
+<p><img src="img/28_estructura_nuevo_contenedor.png" alt="Modal para crear un nuevo contenedor"></p>
+<ol>
+<li>En la seccion del humedal, pulse &quot;Contenedor&quot;.</li>
+<li>Seleccione el humedal (viene preseleccionado).</li>
+<li>Complete:
+<ul>
+<li>Codigo (obligatorio, maximo 50 caracteres).</li>
+<li>Orden (numero entero mayor que 0; opcional).</li>
+<li>Nombre (obligatorio, maximo 150 caracteres).</li>
+<li>Descripcion.</li>
+<li>Activo.</li>
+</ul>
+</li>
+<li>Pulse &quot;Guardar&quot;.</li>
+</ol>
+<p>Para editar, use el icono de lapiz en la fila del contenedor.</p>
+<p>8.7 CREAR UN NODO IoT</p>
+<p><img src="img/29_estructura_nuevo_nodo.png" alt="Modal para crear un nuevo nodo IoT"></p>
+<ol>
+<li>En la seccion del humedal, pulse &quot;Nodo&quot;.</li>
+<li>Seleccione:
+<ul>
+<li>Humedal (obligatorio).</li>
+<li>Contenedor (opcional; solo muestra contenedores del humedal
+seleccionado).</li>
+</ul>
+</li>
+<li>Complete:
+<ul>
+<li>Nombre (obligatorio, maximo 100 caracteres).</li>
+<li>Codigo (obligatorio, maximo 100 caracteres). Este codigo es el que
+debe enviar el dispositivo IoT en el campo nodo_codigo.</li>
+<li>Ubicacion.</li>
+<li>Activo.</li>
+</ul>
+</li>
+<li>Pulse &quot;Guardar&quot;.</li>
+</ol>
+<p>Para editar, use el icono de lapiz en la tarjeta del nodo.</p>
+<p>Importante: el codigo del nodo debe ser unico y coincidir exactamente con el
+que envia el hardware. La ingesta no distingue mayusculas de minusculas y
+elimina espacios al comparar, pero se recomienda mantener un codigo estable.</p>
+<p>8.8 CREAR UN SENSOR FISICO</p>
+<p><img src="img/30_estructura_nuevo_sensor.png" alt="Modal para crear un nuevo sensor físico"></p>
+<ol>
+<li>En la tarjeta del nodo, pulse &quot;Sensor&quot;.</li>
+<li>Seleccione el nodo (viene preseleccionado).</li>
+<li>Complete:
+<ul>
+<li>Tipo (obligatorio, maximo 40 caracteres; por ejemplo &quot;Sonda
+multiparametrica&quot;).</li>
+<li>Modelo (maximo 100 caracteres).</li>
+<li>Unidad (maximo 30 caracteres).</li>
+<li>Fabricante (maximo 100 caracteres).</li>
+<li>Numero de serie (maximo 120 caracteres).</li>
+<li>Fecha de instalacion.</li>
+<li>Activo.</li>
+</ul>
+</li>
+<li>Pulse &quot;Guardar&quot;.</li>
+</ol>
+<p>Para editar, use el icono de lapiz en la fila del sensor.</p>
+<p>8.9 VINCULAR PARAMETROS Y CONFIGURAR UMBRALES POR SENSOR</p>
+<p><img src="img/31_estructura_parametros_sensor.png" alt="Modal de parámetros y umbrales del sensor"></p>
+<ol>
+<li>En la fila del sensor, pulse &quot;Parametros&quot;.</li>
+<li>Se abre el modal &quot;Parametros del sensor #<id>&quot;.</li>
+<li>Si el sensor ya tiene parametros vinculados, se muestran en tarjetas.
+Para cada uno puede editar:
+<ul>
+<li>Unidad.</li>
+<li>Resolucion.</li>
+<li>Minimo.</li>
+<li>Maximo.</li>
+<li>Activo.
+Pulse &quot;Guardar umbrales&quot;.</li>
+</ul>
+</li>
+<li>Para vincular un nuevo parametro:
+<ul>
+<li>En &quot;Vincular nuevo parametro&quot;, seleccione un parametro disponible.</li>
+<li>La unidad, el minimo y el maximo se precargan del parametro global.</li>
+<li>Ajuste los valores si el sensor requiere umbrales distintos.</li>
+<li>Pulse &quot;Vincular parametro&quot;.</li>
+</ul>
+</li>
+<li>Solo se muestran parametros que aun no estan vinculados al sensor.</li>
+</ol>
+<p>Regla de prioridad de umbrales:
+- Si el sensor tiene minimo configurado, se usa ese valor.
+- Si no, se usa el minimo global del parametro.
+- Lo mismo aplica al maximo.
+- Si ninguno esta configurado, no se evalua fuera de rango para ese
+parametro.</p>
+<p>Esta prioridad es la que utiliza la ingesta para decidir si un detalle queda
+en estado &quot;valido&quot; o &quot;fuera_rango&quot; y si se genera una alerta.</p>
+<p>8.10 DESACTIVAR EN LUGAR DE ELIMINAR</p>
+<p>El sistema no ofrece eliminacion fisica de humedales, contenedores, nodos ni
+sensores. Para retirar un elemento de la operacion, edite y desmarque
+&quot;Activo&quot;. Los registros historicos se conservan.</p>
+<p>================================================================================
+9. CONFIGURACION DEL SISTEMA (/configuracion)</p>
+<p><img src="img/32_configuracion_general.png" alt="Pantalla de Configuración del Sistema"></p>
+<p>================================================================================</p>
+<p>9.1 PROPOSITO</p>
+<p>Permite editar los rangos globales de alerta por parametro y, si el usuario
+es Administrador, crear y administrar usuarios y roles.</p>
+<p>9.2 TARJETAS INFORMATIVAS</p>
+<p><img src="img/33_configuracion_tarjetas.png" alt="Tarjetas informativas del backend y la base de datos"></p>
+<p>La parte superior muestra dos tarjetas de solo lectura:</p>
+<pre><code>- Servidor Backend FastAPI
+    Endpoint base: http://localhost:8000/api/v1
+    Autenticacion: JWT + RBAC
+    Version API: 1.0.0
+
+- Base de Datos PostgreSQL
+    Host / Puerto: localhost:5433
+    Parametros: cantidad de parametros registrados
+    Esquema: &quot;Sin alteraciones estructurales&quot;
+</code></pre>
+<p>Estos valores son informativos y no se editan desde la interfaz.</p>
+<p>9.3 RANGOS DE ALERTA POR PARAMETRO</p>
+<p><img src="img/34_configuracion_rangos.png" alt="Rangos de alerta por parámetro"></p>
+<p>Tabla con una fila por parametro activo. Columnas:</p>
+<pre><code>- Parametro: nombre y codigo.
+- Unidad: unidad de referencia editable.
+- Minimo: valor minimo global editable.
+- Maximo: valor maximo global editable.
+- Accion: boton &quot;Guardar&quot;.
+</code></pre>
+<p>Permisos:
+- Administrador e Investigador: pueden editar y guardar.
+- Tecnico: campos deshabilitados y etiqueta &quot;Solo lectura&quot;.</p>
+<p>Comportamiento:
+- Al guardar se actualiza el parametro mediante
+PATCH /api/v1/parametros/{par_id}.
+- Los campos vacios se envian como nulos, lo que desactiva ese limite.
+- Estos rangos se usan cuando el nodo/sensor no tiene un umbral especifico
+configurado.
+- Cambiar un rango no recalcula los detalles historicos ya guardados; solo
+afecta a las nuevas ingestas y a las nuevas proyecciones.</p>
+<p>Parametros iniciales conocidos (segun datos de ejemplo del sistema):</p>
+<pre><code>Codigo           Nombre                          Unidad    Min    Max
+---------------  ------------------------------  --------  -----  -----
+PH               Potencial de hidrogeno          pH        6.5    8.5
+TEMPERATURA      Temperatura del agua            C         18.0   30.0
+TDS              Solidos disueltos totales       ppm       100.0  500.0
+TURBIDEZ         Turbidez del agua               NTU       0.0    25.0
+CONDUCTIVIDAD    Conductividad electrica         uS/cm     150.0  900.0
+O2_PORCENTAJE    Oxigeno en porcentaje           %         -      -
+O2_PPM           Oxigeno en ppm                  ppm       -      -
+SALINIDAD        Salinidad                       -         -      -
+RESISTIVIDAD     Resistividad electrica          -         -      -
+POTENCIAL_MV     Potencial electrico             mV        -      -
+</code></pre>
+<p>Nota: los nombres y unidades pueden variar ligeramente por la codificacion
+de caracteres de la base de datos; los codigos son los identificadores
+estables.</p>
+<p>9.4 ADMINISTRACION DE USUARIOS (SOLO ADMINISTRADOR)</p>
+<p><img src="img/35_configuracion_usuarios.png" alt="Administración de usuarios y roles"></p>
+<p>Esta seccion solo se muestra al rol Administrador.</p>
+<p>9.4.1 Lista de roles</p>
+<pre><code>Se muestran etiquetas con los roles disponibles y su descripcion:
+
+  - Administrador: acceso total y administracion de usuarios.
+  - Investigador: gestion de infraestructura, sensores y parametros.
+  - Tecnico: consulta de informacion y seguimiento de alertas.
+
+Los roles no se crean ni se editan desde la interfaz.
+</code></pre>
+<p>9.4.2 Crear usuario</p>
+<p><img src="img/36_configuracion_nuevo_usuario.png" alt="Formulario para crear un nuevo usuario"></p>
+<pre><code>1. En &quot;Nuevo usuario&quot;, complete:
+     - Nombre (obligatorio).
+     - Apellido.
+     - Correo (obligatorio; debe ser unico).
+     - Contrasena (minimo 8 caracteres).
+     - Rol (obligatorio).
+2. Pulse &quot;Crear usuario&quot;.
+3. Si el correo ya existe, la API responde 409 y se muestra el error.
+4. Si se crea correctamente, aparece &quot;Usuario creado correctamente.&quot; y el
+   formulario se limpia.
+
+El usuario se crea activo por defecto.
+</code></pre>
+<p>9.4.3 Editar rol o estado de un usuario</p>
+<pre><code>En la tabla de usuarios, para cada fila:
+  - Cambie el rol en el selector.
+  - Marque o desmarque &quot;Activo&quot;.
+  - Pulse &quot;Guardar&quot;.
+
+Desactivar un usuario impide que inicie sesion y que use tokens vigentes.
+</code></pre>
+<p>9.4.4 Limitaciones de la interfaz</p>
+<pre><code>- No hay boton para eliminar usuarios.
+- No hay campo para cambiar la contrasena desde esta tabla.
+- No hay administracion de permisos granular; los permisos dependen del rol
+  fijo.
+</code></pre>
+<h1 id="10-preguntas-frecuentes-y-resolucion-de-problemas">================================================================================
+10. PREGUNTAS FRECUENTES Y RESOLUCION DE PROBLEMAS</h1>
+<p>10.1 No puedo iniciar sesion</p>
+<p>Sintomas:
+- Mensaje &quot;Correo o contrasena incorrectos&quot;.
+- Mensaje &quot;No autenticado o token invalido&quot;.</p>
+<p>Causas y soluciones:
+- Verifique el correo y la contrasena. El correo no distingue mayusculas,
+pero la contrasena si.
+- Confirme que el usuario este activo. Un Administrador puede revisarlo en
+Configuracion &gt; Administracion de usuarios.
+- Si el token expiro (120 minutos), vuelva a iniciar sesion.
+- Si el backend no esta disponible, el inicio de sesion fallara. Revise la
+barra de salud del Dashboard o la conexion al puerto 8000.
+- Credenciales iniciales: admin@itvh.edu.mx / Admin1234!.</p>
+<p>10.2 El Dashboard muestra &quot;Desconectado de API&quot;</p>
+<p>Causas:
+- El backend FastAPI no esta en ejecucion.
+- La URL de la API es incorrecta.
+- Hay un problema de red o de CORS.</p>
+<p>Soluciones:
+- Inicie el backend en http://localhost:8000.
+- Verifique que el frontend apunte a http://localhost:8000/api/v1
+(variable VITE_API_URL).
+- Abra http://localhost:8000/api/v1/health en el navegador. Debe devolver
+un JSON con status &quot;ok&quot; y database_status &quot;connected&quot;.
+- Si usa otro host o puerto, ajuste VITE_API_URL y reinicie el servidor de
+desarrollo del frontend.</p>
+<p>10.3 No aparecen datos en el Dashboard o en el Historial</p>
+<p>Causas:
+- La base de datos no tiene lecturas.
+- El simulador IoT no esta enviando datos.
+- Los filtros excluyen todos los registros.</p>
+<p>Soluciones:
+- Ejecute el simulador IoT (backend/scripts/simulador_iot.py) o conecte el
+hardware real.
+- Quite el filtro de parametro y borre el texto de busqueda.
+- Aumente el limite de registros en el Historial.
+- Verifique que la ingesta responda con detalles_insertados mayor que cero.</p>
+<p>10.4 Una lectura aparece como &quot;fuera_rango&quot;</p>
+<p>Explicacion:
+- El valor medido esta por debajo del minimo o por encima del maximo
+permitido.
+- El sistema uso primero el umbral especifico del sensor; si no existe, uso
+el umbral global del parametro.</p>
+<p>Acciones:
+- Revise la calibracion del sensor.
+- Confirme que los umbrales del sensor y del parametro sean correctos.
+- Consulte la alerta asociada en el modulo de Alertas.
+- Si el rango cambio, tenga en cuenta que los registros historicos no se
+recalculan.</p>
+<p>10.5 No veo el boton para crear o editar en Estructura o Configuracion</p>
+<p>Causa:
+- Su rol no tiene permisos de escritura.</p>
+<p>Solucion:
+- Inicie sesion como Administrador o Investigador para editar estructura,
+sensores y parametros.
+- Solo el Administrador puede administrar usuarios.</p>
+<p>10.6 No puedo entrenar modelos predictivos</p>
+<p>Causas:
+- Su rol es Tecnico.
+- El nodo no tiene al menos 2 lecturas historicas.
+- El parametro esta inactivo o no existe.
+- El backend no puede escribir el archivo .joblib.</p>
+<p>Soluciones:
+- Solicite el entrenamiento a un Administrador o Investigador.
+- Genere mas lecturas con el simulador o el hardware.
+- Revise el mensaje de resultado por parametro; indica si fue omitido o si
+hubo error.
+- Verifique permisos de escritura en backend/ml_models.</p>
+<p>10.7 La grafica predictiva no muestra proyecciones</p>
+<p>Causas:
+- No se ha entrenado el nodo/parametro seleccionado.
+- El parametro fue omitido por falta de datos.
+- El filtro de nodo o parametro no coincide con las predicciones.</p>
+<p>Soluciones:
+- Pulse &quot;Entrenar y Generar Proyecciones&quot; (si tiene permiso).
+- Cambie al nodo y parametro correctos.
+- Consulte la tabla &quot;Modelos de Machine Learning&quot; y el panel de resultado
+del entrenamiento.</p>
+<p>10.8 El CSV no se abre correctamente en Excel</p>
+<p>Soluciones:
+- El archivo se genera con UTF-8 y BOM. Si Excel no lo detecta, use
+&quot;Datos &gt; Desde texto/CSV&quot; y seleccione UTF-8.
+- Verifique que el separador sea coma.
+- Si el archivo se genero con muchas filas, es posible que Excel tarde en
+abrirlo; es normal.</p>
+<p>10.9 La interfaz no se actualiza sola</p>
+<p>Explicacion:
+- La actualizacion automatica depende de que la pestana este activa y de
+que las peticiones a la API respondan.</p>
+<p>Soluciones:
+- Pulse &quot;Actualizar&quot; en la pantalla correspondiente.
+- Revise la conexion con la API.
+- Recargue la pagina con F5.</p>
+<p>10.10 Quiero eliminar un humedal, nodo o sensor</p>
+<p>Explicacion:
+- La interfaz no tiene eliminacion fisica.</p>
+<p>Solucion:
+- Edite el registro y desmarque &quot;Activo&quot;.
+- Los datos historicos se conservan para auditoria.</p>
+<p>10.11 El hardware reporta &quot;No existe un nodo con codigo ...&quot;</p>
+<p>Causas:
+- El codigo enviado no coincide con ningun nodo registrado.
+- El nodo fue desactivado o eliminado de la base.</p>
+<p>Soluciones:
+- Verifique el campo nodo_codigo en el JSON de ingesta.
+- Registre el nodo en Estructura o corrija el codigo.
+- La comparacion no distingue mayusculas y recorta espacios, pero no
+corrige errores de escritura.</p>
+<p>10.12 La ingesta responde con &quot;parametros_ignorados&quot;</p>
+<p>Explicacion:
+- El paquete incluyo codigos que no existen en el catalogo de parametros.</p>
+<p>Soluciones:
+- Use los codigos reales: PH, TEMPERATURA, TURBIDEZ, TDS, CONDUCTIVIDAD,
+O2_PORCENTAJE, O2_PPM, SALINIDAD, RESISTIVIDAD, POTENCIAL_MV.
+- Se aceptan alias como PH_AGUA, TEMPERATURA_C, TURBIDEZ_NTU, TDS_PPM,
+CONDUCTIVIDAD_US_CM, entre otros.
+- Revise la lista devuelta en parametros_ignorados.</p>
+<p>10.13 La fecha aparece como &quot;N/D&quot;</p>
+<p>Explicacion:
+- El registro no tiene fecha de captura ni fecha de creacion.
+- El texto de la fecha no es parseable.</p>
+<p>Solucion:
+- Verifique que la ingesta envie fecha_hora valida o que la base asigne
+lec_recibido_at / det_creado_at.</p>
+<p>10.14 Quiero cambiar entre modo oscuro y claro</p>
+<p>Solucion:
+- Use el interruptor &quot;Modo oscuro / Modo claro&quot; del menu lateral.
+- En movil, use el boton de tema en la cabecera superior.
+- La preferencia se guarda en el navegador.</p>
+<p>10.15 El administrador desactivo mi usuario y no puedo entrar</p>
+<p>Solucion:
+- Solicite al Administrador que reactive su usuario en
+Configuracion &gt; Administracion de usuarios.</p>
+<h1 id="11-glosario-rapido">================================================================================
+11. GLOSARIO RAPIDO</h1>
+<p>API REST
+Interfaz de programacion que usa el frontend para consultar y modificar
+datos en el backend.</p>
+<p>Dashboard
+Pantalla principal de indicadores y graficas.</p>
+<p>Detalle de lectura
+Registro individual de un parametro dentro de una lectura. Se almacena en
+la tabla detalle_lectura.</p>
+<p>Fuera de rango
+Valor que esta por debajo del minimo o por encima del maximo permitido.</p>
+<p>Gauge / medidor
+Grafico circular que muestra un valor instantaneo dentro de una escala.</p>
+<p>Humedal
+Sistema artificial de tratamiento o monitoreo registrado en la plataforma.</p>
+<p>Ingesta
+Proceso de recibir y almacenar un paquete de lecturas enviado por un nodo.</p>
+<p>JWT
+Token firmado que identifica al usuario durante la sesion.</p>
+<p>Lectura
+Paquete de datos recibido de un nodo. Se almacena en la tabla lectura.</p>
+<p>Modelo ML
+Artefacto entrenado que genera proyecciones futuras de un parametro.</p>
+<p>Nodo
+Dispositivo IoT que envia lecturas y se identifica por un codigo.</p>
+<p>Parametro
+Variable fisico-quimica medida (pH, temperatura, turbidez, TDS,
+conductividad, etc.).</p>
+<p>Polling
+Actualizacion periodica automatica de las consultas de la interfaz.</p>
+<p>Prediccion
+Valor futuro estimado por un modelo. Se almacena en prediccion_lectura.</p>
+<p>RBAC
+Control de acceso basado en roles.</p>
+<p>Sensor
+Dispositivo fisico instalado en un nodo.</p>
+<p>Umbral
+Valor minimo o maximo que define cuando una lectura esta fuera de rango.</p>
+<h1 id="12-buenas-practicas-de-uso">================================================================================
+12. BUENAS PRACTICAS DE USO</h1>
+<ul>
+<li>Mantenga actualizados los rangos globales y los umbrales por sensor.</li>
+<li>Registre codigos de nodo estables y documentados.</li>
+<li>Antes de analizar una alerta, confirme la calibracion del sensor.</li>
+<li>Exporte periodicamente el historial a CSV como respaldo operativo.</li>
+<li>Revise las alertas pendientes al inicio de cada jornada.</li>
+<li>No comparta contrasenas; solicite una cuenta individual.</li>
+<li>Cierre sesion al terminar en equipos compartidos.</li>
+<li>Use el modo claro u oscuro segun las condiciones del laboratorio.</li>
+<li>Ante cualquier duda sobre un modelo predictivo, consulte al Investigador o
+Administrador responsable.</li>
+</ul>
+<h1 id="fin-del-documento">================================================================================
+FIN DEL DOCUMENTO</h1>
+
+</body>
+</html>

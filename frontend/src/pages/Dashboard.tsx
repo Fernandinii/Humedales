@@ -1,11 +1,27 @@
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Droplets, Activity, Server, MapPin, CheckCircle2, AlertCircle, RefreshCw, Cpu, Layers } from 'lucide-react'
+import {
+  Droplets,
+  Activity,
+  Server,
+  MapPin,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  Cpu,
+  Layers,
+  Info,
+  ChevronDown,
+  ShieldCheck,
+  Bell,
+} from 'lucide-react'
 import { fetchDashboardResumen, fetchHealth, fetchHumedales, fetchContenedores, fetchNodos } from '../services/api'
 import type { DashboardResumen, HealthResponse, Humedal, Contenedor, Nodo } from '../types'
-import { WaterQualityChart } from '../components/WaterQualityChart'
+import { WaterQualityDashboard } from '../components/WaterQualityDashboard'
 
 export function Dashboard() {
   const queryClient = useQueryClient()
+  const [guiaAbierta, setGuiaAbierta] = useState(false)
 
   const healthQuery = useQuery<HealthResponse>({
     queryKey: ['health'],
@@ -50,9 +66,9 @@ export function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-6 md:p-10 font-sans">
+    <div className="space-y-6 font-sans">
       {/* Header */}
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 pb-6 border-b border-slate-800 gap-4">
+      <header className="flex flex-col md:flex-row justify-between items-start md:items-center pb-6 border-b border-line gap-4">
         <div>
           <div className="flex items-center gap-3">
             <div className="p-3 bg-cyan-500/10 border border-cyan-500/20 rounded-xl text-cyan-400">
@@ -66,6 +82,20 @@ export function Dashboard() {
         </div>
 
         <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setGuiaAbierta((abierta) => !abierta)}
+            aria-expanded={guiaAbierta}
+            aria-controls="guia-panel-dashboard"
+            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-800 border border-slate-700 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+          >
+            <Info className="w-4 h-4 text-cyan-400" />
+            ¿Cómo interpretar este panel?
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${guiaAbierta ? 'rotate-180' : ''}`}
+            />
+          </button>
+
           <button
             onClick={loadData}
             disabled={isFetching}
@@ -94,6 +124,68 @@ export function Dashboard() {
         </div>
       </header>
 
+      {/* Contextual quick guide for new users */}
+      {guiaAbierta && (
+        <section
+          id="guia-panel-dashboard"
+          className="bg-surface border border-cyan-500/20 rounded-2xl p-5 md:p-6"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <Info className="w-5 h-5 text-cyan-400" />
+            <h2 className="text-base font-semibold text-white">Guía rápida del panel</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-xl border border-line bg-slate-800/40 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cyan-500/10 text-xs font-bold text-cyan-400">
+                  1
+                </span>
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-semibold text-white">Lee el semáforo</h3>
+              </div>
+              <p className="text-xs text-slate-400">
+                <span className="font-medium text-emerald-400">Verde</span> = agua en norma y
+                apta para reúso.{' '}
+                <span className="font-medium text-amber-400">Ámbar</span> = precaución
+                preventiva.{' '}
+                <span className="font-medium text-rose-400">Rojo</span> = fuera de norma, no
+                apta para reúso directo; revisa qué parámetro incumple.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-line bg-slate-800/40 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cyan-500/10 text-xs font-bold text-cyan-400">
+                  2
+                </span>
+                <Activity className="w-4 h-4 text-cyan-400" />
+                <h3 className="text-sm font-semibold text-white">Interpreta las gráficas</h3>
+              </div>
+              <p className="text-xs text-slate-400">
+                Los medidores y tendencias se actualizan cada 10 s. Si un punto cruza una
+                línea de umbral, el parámetro está cerca o fuera de rango. Usa el selector
+                para revisar pH, temperatura, turbidez, TDS o conductividad.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-line bg-slate-800/40 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cyan-500/10 text-xs font-bold text-cyan-400">
+                  3
+                </span>
+                <Bell className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm font-semibold text-white">Actúa sobre las alertas</h3>
+              </div>
+              <p className="text-xs text-slate-400">
+                En <span className="font-medium text-slate-200">Alertas</span> verás lecturas
+                reales fuera de rango y predicciones preventivas del modelo ML. Sigue la
+                recomendación operativa y marca la alerta como atendida al corregir.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Error banner if any */}
       {error && (
         <div className="mb-8 p-4 bg-rose-950/40 border border-rose-800/50 rounded-xl text-rose-200 flex items-center gap-3">
@@ -106,8 +198,8 @@ export function Dashboard() {
       )}
 
       {/* Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-6 backdrop-blur">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-surface border border-line rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <span className="text-sm font-medium text-slate-400">Humedales</span>
             <Server className="w-5 h-5 text-cyan-400" />
@@ -116,41 +208,39 @@ export function Dashboard() {
           <p className="text-xs text-slate-500 mt-1">Sistemas artificiales</p>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-6 backdrop-blur">
+        <div className="bg-surface border border-line rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <span className="text-sm font-medium text-slate-400">Contenedores</span>
-            <Layers className="w-5 h-5 text-emerald-400" />
+            <Layers className="w-5 h-5 text-cyan-400" />
           </div>
-          <div className="text-3xl font-bold text-emerald-400">{contenedores.length}</div>
+          <div className="text-3xl font-bold text-white">{contenedores.length}</div>
           <p className="text-xs text-slate-500 mt-1">Secciones / estanques</p>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-6 backdrop-blur">
+        <div className="bg-surface border border-line rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <span className="text-sm font-medium text-slate-400">Nodos de Monitoreo</span>
-            <Cpu className="w-5 h-5 text-indigo-400" />
+            <Cpu className="w-5 h-5 text-cyan-400" />
           </div>
-          <div className="text-3xl font-bold text-indigo-400">{nodos.length}</div>
+          <div className="text-3xl font-bold text-white">{nodos.length}</div>
           <p className="text-xs text-slate-500 mt-1">Dispositivos IoT activos</p>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-6 backdrop-blur">
+        <div className="bg-surface border border-line rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <span className="text-sm font-medium text-slate-400">Mediciones Registradas</span>
-            <Activity className="w-5 h-5 text-pink-400" />
+            <Activity className="w-5 h-5 text-cyan-400" />
           </div>
-          <div className="text-3xl font-bold text-pink-400">{totalMediciones}</div>
+          <div className="text-3xl font-bold text-white">{totalMediciones}</div>
           <p className="text-xs text-slate-500 mt-1">Lecturas físico-químicas</p>
         </div>
       </div>
 
-      {/* Apache ECharts Water Quality Chart Section */}
-      <div className="mb-8">
-        <WaterQualityChart />
-      </div>
+      {/* Apache ECharts Multi-Chart Section */}
+      <WaterQualityDashboard />
 
       {/* Humedales List Section */}
-      <section className="bg-slate-800/40 border border-slate-800 rounded-2xl p-6 backdrop-blur">
+      <section className="bg-surface border border-line rounded-2xl p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2">
             <Droplets className="w-5 h-5 text-cyan-400" />
@@ -177,7 +267,7 @@ export function Dashboard() {
             {humedales.map((hum) => (
               <div
                 key={hum.hum_id}
-                className="bg-slate-800/80 border border-slate-700/60 rounded-xl p-5 hover:border-cyan-500/40 transition-all flex flex-col justify-between"
+                className="bg-slate-800/60 border border-line rounded-xl p-5 hover:border-cyan-500/40 transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex justify-between items-start mb-3">

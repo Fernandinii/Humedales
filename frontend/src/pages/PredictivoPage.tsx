@@ -22,6 +22,9 @@ import {
   fetchPrediccionesML,
 } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import { useTheme } from '../context/ThemeContext'
+import { formatAxisDate, formatDateTimeEs } from '../utils/date'
+import { getChartPalette } from '../utils/chartTheme'
 import type {
   EntrenarMLResponse,
   Lectura,
@@ -54,12 +57,10 @@ const PARAM_CONFIG: Record<
   },
 }
 
-const CARD_CLASS = 'bg-slate-800/40 border border-slate-800 rounded-2xl backdrop-blur'
+const CARD_CLASS = 'bg-surface border border-line rounded-2xl'
 
 function formatDate(value?: string): string {
-  if (!value) return 'N/D'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+  return formatDateTimeEs(value)
 }
 
 function confidenceColor(confianza?: number): string {
@@ -72,6 +73,8 @@ function confidenceColor(confianza?: number): string {
 export function PredictivoPage() {
   const queryClient = useQueryClient()
   const { hasRole } = useAuth()
+  const { isDark } = useTheme()
+  const palette = getChartPalette(isDark)
   const canTrain = hasRole('Administrador', 'Investigador')
 
   const [nodoId, setNodoId] = useState<string>('')
@@ -166,22 +169,44 @@ export function PredictivoPage() {
   }).length
 
   const thresholdData = [
-    ...(minimo !== null ? [{ yAxis: minimo, name: 'Mín' }] : []),
-    ...(maximo !== null ? [{ yAxis: maximo, name: 'Máx' }] : []),
+    ...(minimo !== null
+      ? [
+          {
+            yAxis: minimo,
+            name: 'Mín',
+            label: {
+              position: 'insideEndBottom',
+              formatter: `Mín ${minimo}`,
+            },
+          },
+        ]
+      : []),
+    ...(maximo !== null
+      ? [
+          {
+            yAxis: maximo,
+            name: 'Máx',
+            label: {
+              position: 'insideEndTop',
+              formatter: `Máx ${maximo}`,
+            },
+          },
+        ]
+      : []),
   ]
 
   const chartOption = {
     backgroundColor: 'transparent',
     legend: {
       data: ['Histórico', 'Proyección'],
-      textStyle: { color: '#cbd5e1' },
+      textStyle: { color: palette.label },
       top: 0,
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#1e293b',
-      borderColor: '#334155',
-      textStyle: { color: '#f8fafc' },
+      backgroundColor: palette.tooltipBackground,
+      borderColor: palette.tooltipBorder,
+      textStyle: { color: palette.tooltipText },
       formatter: (
         params: Array<{
           marker?: string
@@ -194,33 +219,27 @@ export function PredictivoPage() {
           .filter((item) => Array.isArray(item.value))
           .map((item) => {
             const [fecha, valor] = item.value as [string | number, number]
-            return `<div>${item.marker ?? ''} ${item.seriesName ?? ''}: <strong>${valor} ${config.unit}</strong><br/><span style="color:#94a3b8;font-size:11px">${formatDate(String(fecha))}</span></div>`
+            return `<div>${item.marker ?? ''} ${item.seriesName ?? ''}: <strong>${valor} ${config.unit}</strong><br/><span style="color:${palette.axis};font-size:11px">${formatDate(String(fecha))}</span></div>`
           })
         return rows.join('')
       },
     },
-    grid: { top: 45, bottom: 45, left: 55, right: 25, containLabel: true },
+    grid: { right: 55, left: 45, top: 35, bottom: 30 },
     xAxis: {
       type: 'time',
-      axisLine: { lineStyle: { color: '#475569' } },
+      axisLine: { lineStyle: { color: palette.axis } },
       axisLabel: {
-        color: '#94a3b8',
-        formatter: (value: number) =>
-          new Date(value).toLocaleString([], {
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+        color: palette.axis,
+        formatter: (value: number) => formatAxisDate(value),
       },
     },
     yAxis: {
       type: 'value',
       name: config.unit ? `(${config.unit})` : '',
-      nameTextStyle: { color: '#94a3b8' },
-      splitLine: { lineStyle: { color: '#1e293b' } },
-      axisLine: { lineStyle: { color: '#475569' } },
-      axisLabel: { color: '#94a3b8' },
+      nameTextStyle: { color: palette.axis },
+      splitLine: { lineStyle: { color: palette.splitLine } },
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisLabel: { color: palette.axis },
     },
     series: [
       {
@@ -236,7 +255,13 @@ export function PredictivoPage() {
           silent: true,
           symbol: 'none',
           lineStyle: { color: '#f43f5e', type: 'dashed', width: 1 },
-          label: { color: '#fda4af', formatter: '{b} {c}' },
+          label: {
+            color: isDark ? '#fda4af' : '#be123c',
+            fontSize: 10,
+            backgroundColor: isDark ? 'rgba(15,23,42,0.75)' : 'rgba(255,255,255,0.85)',
+            padding: [2, 4],
+            borderRadius: 3,
+          },
           data: thresholdData,
         },
       },
@@ -329,7 +354,7 @@ export function PredictivoPage() {
             <button
               onClick={handleEntrenar}
               disabled={entrenarMutation.isPending || !nodoSeleccionado}
-              className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-sm font-semibold text-[#ffffff] transition-colors cursor-pointer disabled:opacity-50"
             >
               <Sparkles className={`w-4 h-4 ${entrenarMutation.isPending ? 'animate-pulse' : ''}`} />
               {entrenarMutation.isPending
@@ -341,7 +366,7 @@ export function PredictivoPage() {
       </div>
 
       {!canTrain && (
-        <div className="flex items-center gap-2 p-3 bg-slate-800/50 border border-slate-700/60 rounded-xl text-xs text-slate-400">
+        <div className="flex items-center gap-2 p-3 bg-surface border border-slate-700/60 rounded-xl text-xs text-slate-400">
           <AlertCircle className="w-4 h-4 text-amber-400" />
           El entrenamiento está disponible para roles Administrador e Investigador.
           Puede consultar los modelos y proyecciones existentes.
@@ -371,7 +396,7 @@ export function PredictivoPage() {
             {resultado.resultados.map((item) => (
               <div
                 key={`${item.parametro}-${item.estado}`}
-                className="p-2.5 bg-slate-900/50 border border-slate-800 rounded-lg text-xs"
+                className="p-2.5 bg-slate-900/50 border border-line rounded-lg text-xs"
               >
                 <p className="font-semibold text-slate-200">
                   {item.parametro_nombre ?? item.parametro}
@@ -402,7 +427,7 @@ export function PredictivoPage() {
         </div>
         <div className={`${CARD_CLASS} p-4`}>
           <div className="flex items-center gap-2 text-xs text-slate-400">
-            <TrendingUp className="w-4 h-4 text-amber-400" />
+            <TrendingUp className="w-4 h-4 text-cyan-400" />
             Proyecciones
           </div>
           <p className="mt-2 text-2xl font-bold text-white">{predicciones.length}</p>
@@ -474,7 +499,7 @@ export function PredictivoPage() {
       </div>
 
       <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-6 py-4 border-b border-slate-800 flex justify-between items-center">
+        <div className="px-6 py-4 border-b border-line flex justify-between items-center">
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <Database className="w-4 h-4 text-cyan-400" />
             Modelos de Machine Learning
@@ -540,7 +565,7 @@ export function PredictivoPage() {
       </div>
 
       <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-6 py-4 border-b border-slate-800 flex flex-col md:flex-row justify-between gap-2">
+        <div className="px-6 py-4 border-b border-line flex flex-col md:flex-row justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-amber-400" />

@@ -27,7 +27,7 @@ const inputClass =
   'w-full bg-slate-800/70 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-cyan-500/60 transition-colors disabled:opacity-60'
 const labelClass = 'block text-xs font-medium text-slate-400 mb-1'
 const primaryButton =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-[#ffffff] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50'
 const secondaryButton =
   'inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 transition-colors cursor-pointer disabled:opacity-50'
 
@@ -72,7 +72,7 @@ function ParametroRow({
   })
 
   return (
-    <tr className="border-b border-slate-800/60 last:border-0">
+    <tr className="border-b border-line/60 last:border-0">
       <td className="px-4 py-3">
         <p className="text-sm font-medium text-white">{parametro.par_nombre}</p>
         <p className="text-[11px] text-slate-500">{parametro.par_codigo}</p>
@@ -146,7 +146,7 @@ function UsuarioRow({ usuario, roles }: { usuario: Usuario; roles: Rol[] }) {
   })
 
   return (
-    <tr className="border-b border-slate-800/60 last:border-0">
+    <tr className="border-b border-line/60 last:border-0">
       <td className="px-4 py-3">
         <p className="text-sm font-medium text-white">
           {usuario.usr_nombre} {usuario.usr_apellido ?? ''}
@@ -227,7 +227,7 @@ function NuevoUsuarioForm({ roles }: { roles: Rol[] }) {
   }
 
   return (
-    <form onSubmit={submit} className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+    <form onSubmit={submit} className="bg-slate-900/60 border border-line rounded-xl p-4 space-y-3">
       <h3 className="text-sm font-semibold text-white flex items-center gap-2">
         <Plus className="w-4 h-4 text-cyan-400" />
         Nuevo usuario
@@ -340,7 +340,7 @@ export function ConfiguracionPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-slate-800/40 border border-slate-800 rounded-2xl p-6 backdrop-blur space-y-4">
+        <div className="bg-surface border border-line rounded-2xl p-6 backdrop-blur space-y-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-cyan-500/10 border border-cyan-500/20 rounded-xl text-cyan-400">
               <Server className="w-5 h-5" />
@@ -350,7 +350,7 @@ export function ConfiguracionPage() {
               <p className="text-xs text-slate-400">Estado de la API REST</p>
             </div>
           </div>
-          <div className="space-y-2 text-sm pt-2 border-t border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-line">
             <div className="flex justify-between">
               <span className="text-slate-400">Endpoint Base:</span>
               <span className="text-cyan-400 font-mono">http://localhost:8000/api/v1</span>
@@ -368,7 +368,7 @@ export function ConfiguracionPage() {
           </div>
         </div>
 
-        <div className="bg-slate-800/40 border border-slate-800 rounded-2xl p-6 backdrop-blur space-y-4">
+        <div className="bg-surface border border-line rounded-2xl p-6 backdrop-blur space-y-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
               <Database className="w-5 h-5" />
@@ -378,7 +378,7 @@ export function ConfiguracionPage() {
               <p className="text-xs text-slate-400">Instancia humedales_db</p>
             </div>
           </div>
-          <div className="space-y-2 text-sm pt-2 border-t border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-line">
             <div className="flex justify-between">
               <span className="text-slate-400">Host / Puerto:</span>
               <span className="text-emerald-400 font-mono">localhost:5433</span>
@@ -395,8 +395,8 @@ export function ConfiguracionPage() {
         </div>
       </div>
 
-      <section className="bg-slate-800/40 border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-800 flex flex-col md:flex-row justify-between gap-2">
+      <section className="bg-surface border border-line rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-line flex flex-col md:flex-row justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <Cpu className="w-4 h-4 text-cyan-400" />
@@ -439,8 +439,8 @@ export function ConfiguracionPage() {
       </section>
 
       {isAdmin && (
-        <section className="bg-slate-800/40 border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-800">
+        <section className="bg-surface border border-line rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-line">
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-indigo-400" />
               Administración de usuarios
@@ -476,7 +476,7 @@ export function ConfiguracionPage() {
             ) : usuarios.length === 0 ? (
               <p className="text-sm text-slate-500">No hay usuarios registrados.</p>
             ) : (
-              <div className="overflow-x-auto border border-slate-800 rounded-xl">
+              <div className="overflow-x-auto border border-line rounded-xl">
                 <table className="w-full text-left">
                   <thead className="bg-slate-800/80 text-[11px] uppercase text-slate-400 border-b border-slate-700/60">
                     <tr>

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ShieldAlert, Info, Clock, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ShieldAlert, Info, Clock, RefreshCw, Lightbulb } from 'lucide-react'
 import { fetchAlertas, atenderAlerta } from '../services/api'
+import { formatDateTimeEs, formatIsoDatesInText } from '../utils/date'
+import { getRecomendacionOperativa } from '../utils/alertRecommendations'
 import type { Alerta } from '../types'
 
 export function AlertasPage() {
@@ -96,7 +98,7 @@ export function AlertasPage() {
           Cargando alertas del sistema...
         </div>
       ) : alertas.length === 0 ? (
-        <div className="bg-slate-800/40 border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+        <div className="bg-surface border border-line rounded-2xl p-12 text-center text-slate-400">
           <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-emerald-400" />
           <h3 className="text-base font-semibold text-white">Sin alertas registradas</h3>
           <p className="text-xs text-slate-500 mt-1">No se encontraron alertas para el filtro seleccionado.</p>
@@ -105,11 +107,12 @@ export function AlertasPage() {
         <div className="grid grid-cols-1 gap-4">
           {alertas.map((ale) => {
             const isAtendida = (ale.ale_estado || '').toLowerCase() === 'atendida'
+            const recomendacion = getRecomendacionOperativa(ale)
             return (
               <div
                 key={ale.ale_id}
                 className={`bg-slate-800/60 border rounded-xl p-5 backdrop-blur transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${
-                  isAtendida ? 'border-slate-800 opacity-75' : 'border-slate-700/80 hover:border-cyan-500/40'
+                  isAtendida ? 'border-line opacity-75' : 'border-slate-700/80 hover:border-cyan-500/40'
                 }`}
               >
                 <div className="space-y-2 max-w-3xl">
@@ -120,18 +123,62 @@ export function AlertasPage() {
                       {ale.ale_estado || 'pendiente'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300">{ale.ale_descripcion || 'Sin descripción adicional.'}</p>
+                  <p className="text-xs text-slate-300">
+                    {ale.ale_descripcion
+                      ? formatIsoDatesInText(ale.ale_descripcion)
+                      : 'Sin descripción adicional.'}
+                  </p>
+
+                  <div
+                    className={`rounded-lg border p-3 ${
+                      isAtendida
+                        ? 'border-line bg-slate-800/40 opacity-80'
+                        : recomendacion.tipo === 'preventiva'
+                          ? 'border-amber-500/25 bg-amber-500/5'
+                          : 'border-cyan-500/25 bg-cyan-500/5'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Lightbulb className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                      <span className="text-xs font-semibold text-white">
+                        Recomendación operativa
+                      </span>
+                      <span className="rounded-full border border-line bg-slate-800/70 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                        {recomendacion.parametro}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                          recomendacion.tipo === 'preventiva'
+                            ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                            : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-400'
+                        }`}
+                      >
+                        {recomendacion.tipoEtiqueta}
+                      </span>
+                    </div>
+                    <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-2">
+                      <p className="text-slate-300">
+                        <span className="font-semibold text-emerald-400">Acción: </span>
+                        {recomendacion.accion}
+                      </p>
+                      <p className="text-slate-300">
+                        <span className="font-semibold text-rose-400">Riesgo de reúso: </span>
+                        {recomendacion.riesgo}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="flex items-center gap-4 text-[11px] text-slate-400">
                     {ale.ale_generada_at && (
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                        Generada: {new Date(ale.ale_generada_at).toLocaleString()}
+                        Generada: {formatDateTimeEs(ale.ale_generada_at)}
                       </span>
                     )}
                     {ale.ale_atendida_at && (
                       <span className="flex items-center gap-1 text-emerald-400">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Atendida: {new Date(ale.ale_atendida_at).toLocaleString()}
+                        Atendida: {formatDateTimeEs(ale.ale_atendida_at)}
                       </span>
                     )}
                   </div>
@@ -142,7 +189,7 @@ export function AlertasPage() {
                     <button
                       onClick={() => handleAtender(ale.ale_id)}
                       disabled={actionLoading === ale.ale_id}
-                      className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                      className="flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-[#ffffff] rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       {actionLoading === ale.ale_id ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />

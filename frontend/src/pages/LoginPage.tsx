@@ -40,7 +40,7 @@ export function LoginPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl"
+          className="bg-slate-900/80 border border-line rounded-2xl p-6 space-y-5 shadow-xl"
         >
           <div>
             <label className="block text-xs font-medium text-slate-400 mb-1.5" htmlFor="correo">
@@ -90,7 +90,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-[#ffffff] rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
           >
             <LogIn className="w-4 h-4" />
             {loading ? 'Verificando...' : 'Iniciar sesión'}

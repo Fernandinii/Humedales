@@ -50,7 +50,7 @@ const inputClass =
   'w-full bg-slate-800/70 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-cyan-500/60 transition-colors'
 const labelClass = 'block text-xs font-medium text-slate-400 mb-1'
 const primaryButton =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-[#ffffff] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50'
 const secondaryButton =
   'inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 transition-colors cursor-pointer disabled:opacity-50'
 const tinyButton =
@@ -588,7 +588,7 @@ function SensorParametroRow({
   })
 
   return (
-    <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4 space-y-3">
+    <div className="bg-surface border border-slate-700/60 rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-semibold text-white">
@@ -713,7 +713,7 @@ function SensorParametrosModal({
           </div>
         )}
 
-        <div className="border-t border-slate-800 pt-4 space-y-3">
+        <div className="border-t border-line pt-4 space-y-3">
           <h4 className="text-sm font-semibold text-white">Vincular nuevo parámetro</h4>
           {parametros.length === 0 ? (
             <p className="text-xs text-slate-500">Cargando catálogo de parámetros...</p>
@@ -860,28 +860,28 @@ export function HumedalesNodosPage() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-5">
+        <div className="bg-surface border border-line rounded-2xl p-5">
           <div className="flex justify-between items-center mb-3">
             <span className="text-xs font-medium text-slate-400">Humedales</span>
             <Droplets className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl font-bold text-white">{humedales.length}</div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-5">
+        <div className="bg-surface border border-line rounded-2xl p-5">
           <div className="flex justify-between items-center mb-3">
             <span className="text-xs font-medium text-slate-400">Contenedores</span>
             <Layers className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-emerald-400">{contenedores.length}</div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-5">
+        <div className="bg-surface border border-line rounded-2xl p-5">
           <div className="flex justify-between items-center mb-3">
             <span className="text-xs font-medium text-slate-400">Nodos</span>
             <Cpu className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="text-2xl font-bold text-indigo-400">{nodos.length}</div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-800 rounded-2xl p-5">
+        <div className="bg-surface border border-line rounded-2xl p-5">
           <div className="flex justify-between items-center mb-3">
             <span className="text-xs font-medium text-slate-400">Sensores</span>
             <SlidersHorizontal className="w-4 h-4 text-pink-400" />
@@ -891,12 +891,12 @@ export function HumedalesNodosPage() {
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-slate-400 bg-slate-800/40 border border-slate-800 rounded-2xl">
+        <div className="text-center py-16 text-slate-400 bg-surface border border-line rounded-2xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-cyan-400" />
           Cargando estructura física...
         </div>
       ) : humedales.length === 0 ? (
-        <div className="text-center py-16 text-slate-400 bg-slate-800/40 border border-dashed border-slate-700 rounded-2xl">
+        <div className="text-center py-16 text-slate-400 bg-surface border border-dashed border-slate-700 rounded-2xl">
           <Network className="w-10 h-10 mx-auto mb-3 text-slate-600" />
           <p className="font-medium text-slate-300">No hay humedales registrados.</p>
           <p className="text-xs text-slate-500 mt-1">
@@ -911,8 +911,8 @@ export function HumedalesNodosPage() {
             const contenedoresHumedal = contenedores.filter((c) => c.con_hum_id === humedal.hum_id)
             const nodosHumedal = nodos.filter((n) => n.nod_hum_id === humedal.hum_id)
             return (
-              <section key={humedal.hum_id} className="bg-slate-800/40 border border-slate-800 rounded-2xl overflow-hidden">
-                <div className="px-6 py-5 border-b border-slate-800 flex flex-col md:flex-row justify-between gap-3">
+              <section key={humedal.hum_id} className="bg-surface border border-line rounded-2xl overflow-hidden">
+                <div className="px-6 py-5 border-b border-line flex flex-col md:flex-row justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <Droplets className="w-5 h-5 text-cyan-400" />
@@ -1055,7 +1055,7 @@ export function HumedalesNodosPage() {
                                   sensoresNodo.map((sensor) => (
                                     <div
                                       key={sensor.sen_id}
-                                      className="flex items-center justify-between gap-2 bg-slate-950/50 border border-slate-800 rounded-lg px-3 py-2"
+                                      className="flex items-center justify-between gap-2 bg-slate-950/50 border border-line rounded-lg px-3 py-2"
                                     >
                                       <div className="min-w-0">
                                         <p className="text-[11px] font-medium text-slate-200 truncate">

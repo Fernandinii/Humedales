@@ -1,1 +1,109 @@
 @import "tailwindcss";
+
+/*
+ * Paleta institucional limpia y corporativa.
+ * Se redefinen los tonos de "slate" para que todas las vistas usen la misma
+ * base sin necesidad de tocar cada utilidad. Los acentos primarios viven en
+ * la escala "cyan" (azul rey + cian) y los estados operativos conservan
+ * verde (éxito), ámbar (advertencia) y rojo (crítico).
+ */
+@theme {
+  --color-base: #090d16;
+  --color-surface: #111827;
+  --color-line: #1e293b;
+
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #1e293b;
+  --color-slate-800: #111827;
+  --color-slate-900: #0b1120;
+  --color-slate-950: #090d16;
+
+  --color-cyan-300: #7dd3fc;
+  --color-cyan-400: #38bdf8;
+  --color-cyan-500: #0ea5e9;
+  --color-cyan-600: #2563eb;
+  --color-cyan-700: #1d4ed8;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html.light {
+  color-scheme: light;
+
+  --color-base: #e6ebf2;
+  --color-surface: #ffffff;
+  --color-line: #d8e1ec;
+
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #ffffff;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #e6ebf2;
+
+  /* Encabezados con text-white se vuelven tinta oscura en modo claro. */
+  --color-white: #0f172a;
+
+  /* Acentos con suficiente contraste sobre fondos claros. */
+  --color-cyan-300: #0369a1;
+  --color-cyan-400: #0284c7;
+  --color-cyan-500: #0ea5e9;
+  --color-cyan-600: #2563eb;
+  --color-cyan-700: #1d4ed8;
+
+  --color-emerald-400: #047857;
+  --color-amber-400: #b45309;
+  --color-rose-300: #9f1239;
+  --color-rose-400: #be123c;
+  --color-indigo-400: #4338ca;
+  --color-pink-400: #be185d;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-base);
+  color: var(--color-slate-100);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-600) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-slate-600);
+  border-radius: 9999px;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-cyan-500) 35%, transparent);
+}

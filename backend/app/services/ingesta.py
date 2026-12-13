@@ -28,6 +28,34 @@ ALIAS_CODIGOS = {
     "CONDUCTIVIDAD_ELECTRICA": "CONDUCTIVIDAD",
 }
 
+# Guía operativa en lenguaje claro para acompañar cada alerta de lectura real.
+RECOMENDACION_OPERATIVA = {
+    "PH": (
+        "Ajustar la dosificación de corrector de pH y confirmar la lectura con una "
+        "medición manual antes de continuar el reúso."
+    ),
+    "TEMPERATURA": (
+        "Revisar aireación, sombra y caudal del estanque para estabilizar la "
+        "temperatura antes de reutilizar el agua."
+    ),
+    "TURBIDEZ": (
+        "Suspender el reúso directo y revisar filtración, sedimentación y limpieza "
+        "del estanque afectado."
+    ),
+    "TDS": (
+        "Revisar el arrastre de sólidos, purgar el sistema y evitar el reúso directo "
+        "hasta que los sólidos disueltos bajen."
+    ),
+    "CONDUCTIVIDAD": (
+        "Revisar aportes de sales, purgar el sistema y verificar la fuente de agua "
+        "antes de reutilizarla."
+    ),
+}
+RECOMENDACION_GENERAL = (
+    "Revisar la lectura afectada, verificar el nodo y confirmar con una medición "
+    "manual antes de reutilizar el agua."
+)
+
 
 class NodoNoEncontradoError(Exception):
     pass
@@ -190,6 +218,7 @@ def registrar_ingesta(
                     ]
                 )
                 titulo = f"{parametro.par_nombre} fuera de rango"
+                recomendacion = RECOMENDACION_OPERATIVA.get(codigo, RECOMENDACION_GENERAL)
                 db.add(
                     AlertaModel(
                         ale_nod_id=nodo.nod_id,
@@ -199,7 +228,8 @@ def registrar_ingesta(
                         ale_titulo=titulo,
                         ale_descripcion=(
                             f"El nodo {nodo.nod_codigo} reportó {valor} {unidad} para "
-                            f"{parametro.par_nombre}. Rango permitido: {rango}."
+                            f"{parametro.par_nombre}. Rango permitido: {rango}. "
+                            f"Recomendación: {recomendacion}"
                         ),
                         ale_generada_at=ahora,
                         ale_estado="pendiente",

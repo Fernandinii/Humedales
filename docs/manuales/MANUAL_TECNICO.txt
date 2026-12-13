@@ -1,0 +1,2757 @@
+================================================================================
+                 HUMEDALES WEB - MANUAL TECNICO
+        Documentacion de ingenieria, arquitectura y mantenimiento
+                    Instituto Tecnologico de Villahermosa (ITVH)
+                          Laboratorio Ambiental
+================================================================================
+
+Version del documento : 1.0
+Dirigido a            : Evaluacion academica, mantenimiento y operacion tecnica
+Alcance               : Frontend React, API REST FastAPI, base de datos
+                        PostgreSQL 18.4 y motor de Machine Learning.
+Ultima actualizacion  : Diciembre de 2026
+
+Este documento describe el estado real del codigo del repositorio
+"humedales-web". Los nombres de archivos, funciones, tablas, rutas y campos
+corresponden a la implementacion existente. No se modifico ningun archivo de
+codigo para elaborarlo.
+
+
+================================================================================
+1. VISION GENERAL DEL SISTEMA
+================================================================================
+
+Humedales Web es una aplicacion web de tres capas para monitoreo de calidad del
+agua en humedales artificiales:
+
+  - Una SPA (Single Page Application) construida con React, TypeScript y Vite.
+  - Una API REST construida con FastAPI y SQLAlchemy sobre PostgreSQL.
+  - Un motor de analitica predictiva basado en scikit-learn (Ridge) que
+    serializa modelos con joblib y persiste proyecciones en la base de datos.
+
+Flujo general:
+
+  1. Un nodo IoT (o el simulador) envia un paquete JSON de lecturas al endpoint
+     POST /api/v1/lecturas/ingesta.
+  2. El servicio de ingesta valida el nodo, normaliza codigos de parametro,
+     resuelve umbrales (sensor especifico o parametro global), almacena una
+     fila en lectura y una fila por parametro en detalle_lectura, y genera
+     alertas cuando un valor queda fuera de rango.
+  3. El frontend consulta la API periodicamente mediante TanStack Query y
+     presenta indicadores, graficas, historial y alertas.
+  4. Cuando un usuario autorizado entrena modelos, el servicio ML lee las
+     series historicas de detalle_lectura + lectura, entrena un modelo Ridge
+     por parametro, guarda el artefacto .joblib, reemplaza las predicciones
+     previas y crea alertas preventivas si alguna proyeccion queda fuera de
+     rango.
+  5. El frontend muestra la curva historica y la proyeccion, junto con el
+     indice de confianza y las alertas preventivas.
+
+Diagrama logico:
+
+  +-----------------------------+        HTTP/JSON        +----------------------+
+  |  Frontend SPA               |  <------------------>  |  API REST FastAPI    |
+  |  React 19 + TypeScript      |   /api/v1/...          |  Uvicorn             |
+  |  Vite 8 + TanStack Query    |                        |  SQLAlchemy 2.x      |
+  |  Apache ECharts 6           |                        |  JWT + bcrypt        |
+  +-----------------------------+                        +----------+-----------+
+                                                                   |
+                                          +------------------------+---------------------+
+                                          |                                              |
+                                 +--------v---------+                          +---------v---------+
+                                 | PostgreSQL 18.4  |                          | Motor ML          |
+                                 | humedales_db     |                          | scikit-learn      |
+                                 | 15 tablas        |                          | Ridge + joblib    |
+                                 +------------------+                          +-------------------+
+                                                                                        |
+                                                                              backend/ml_models/*.joblib
+
+
+================================================================================
+2. STACK TECNOLOGICO Y VERSIONES
+================================================================================
+
+2.1 BACKEND
+
+  Componente              Version / detalle
+  ----------------------  ------------------------------------------------------
+  Python                  3.12 (entorno local verificado: 3.12.10)
+  FastAPI                 0.162.2
+  Uvicorn                 0.54.0
+  SQLAlchemy              2.1.8
+  Pydantic                2.14.3
+  pydantic-settings       2.16.2
+  psycopg2-binary         2.9.13
+  python-jose             3.5.0
+  passlib                 1.7.4
+  bcrypt                  4.0.1
+  scikit-learn            1.9.1
+  numpy                   2.5.5
+  scipy                   1.18.1
+  pandas                  3.1.1
+  joblib                  1.6.0
+  alembic                 1.20.1 (declarado; no hay migraciones en el repo)
+  python-dotenv           1.2.4
+  PostgreSQL              Objetivo 18.4, puerto por defecto del proyecto 5433
+
+  El listado completo y reproducible esta en backend/requirements.txt.
+
+2.2 FRONTEND
+
+  Componente              Version / detalle
+  ----------------------  ------------------------------------------------------
+  Node.js                 Verificado localmente: v24.16.0
+  npm                     Verificado localmente: 11.13.0
+  React                   19.3.1
+  React DOM               19.3.1
+  TypeScript              ~7.0.2
+  Vite                    8.3.6
+  @vitejs/plugin-react    6.1.2
+  react-router-dom        7.18.5
+  @tanstack/react-query   5.107.1
+  echarts                 6.1.0
+  echarts-for-react       3.0.6
+  lucide-react            1.70.0
+  tailwindcss             4.3.5
+  @tailwindcss/postcss    4.3.5
+  oxlint                  1.90.0
+  clsx                    2.1.1
+  tailwind-merge          3.7.0
+
+  El detalle esta en frontend/package.json.
+
+
+================================================================================
+3. REQUISITOS DE ENTORNO E INSTALACION DESDE CERO
+================================================================================
+
+3.1 REQUISITOS PREVIOS
+
+  - Windows, Linux o macOS con PowerShell, Bash o terminal equivalente.
+  - Python 3.12 disponible como "python" o "py -3.12".
+  - Node.js y npm (probado con Node 24 y npm 11).
+  - PostgreSQL 18.4 en ejecucion.
+  - Base de datos llamada humedales_db.
+  - Puerto 8000 libre para la API.
+  - Puerto 5173 libre para el frontend de desarrollo.
+
+3.2 VARIABLES DE ENTORNO DEL BACKEND
+
+  El backend usa pydantic-settings y lee el archivo backend/.env. Si una
+  variable no existe, aplica los valores por defecto de app/core/config.py.
+
+  Archivo backend/.env.example:
+
+    POSTGRES_HOST=localhost
+    POSTGRES_PORT=5433
+    POSTGRES_USER=postgres
+    POSTGRES_PASSWORD=postgres
+    POSTGRES_DB=humedales_db
+
+    SECRET_KEY=humedales-web-dev-secret-change-in-production
+    ALGORITHM=HS256
+    ACCESS_TOKEN_EXPIRE_MINUTES=120
+
+  El archivo backend/.env actual del repositorio contiene solo las cinco
+  variables de PostgreSQL. Las variables de seguridad toman los valores por
+  defecto de Settings:
+
+    SECRET_KEY = "humedales-web-dev-secret-change-in-production"
+    ALGORITHM = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES = 120
+
+  Para produccion, defina un SECRET_KEY propio y seguro en backend/.env.
+
+  La URI de conexion se construye en config.py:
+
+    postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:
+    {POSTGRES_PORT}/{POSTGRES_DB}
+
+  Nota: el proyecto usa el puerto 5433 por defecto. Si su instancia PostgreSQL
+  escucha en 5432, cambie POSTGRES_PORT.
+
+3.3 VARIABLE DE ENTORNO DEL FRONTEND
+
+  El frontend lee VITE_API_URL en tiempo de compilacion. Si no existe, usa:
+
+    http://localhost:8000/api/v1
+
+  Cree opcionalmente frontend/.env:
+
+    VITE_API_URL=http://localhost:8000/api/v1
+
+  Despues de cambiar una variable VITE_* debe reiniciar "npm run dev" o
+  reconstruir con "npm run build", porque Vite las inyecta en el bundle.
+
+3.4 CREACION DE LA BASE DE DATOS
+
+  Con psql en el PATH:
+
+    psql -h localhost -p 5433 -U postgres -c "CREATE DATABASE humedales_db;"
+
+  Si su instalacion usa otro puerto:
+
+    psql -h localhost -p 5432 -U postgres -c "CREATE DATABASE humedales_db;"
+
+  IMPORTANTE SOBRE EL ESQUEMA:
+    El repositorio no incluye una carpeta alembic/ ni un script SQL de creacion
+    de las 15 tablas. Alembic esta declarado en requirements.txt, pero no hay
+    migraciones versionadas. La base de datos debe existir con el esquema
+    descrito en la seccion 5, ya sea restaurada desde un respaldo o creada a
+    partir del DDL equivalente a los modelos SQLAlchemy.
+
+    Opcion de reconstruccion desde los modelos (crea tablas vacias, sin datos
+    semilla ni catalogo de parametros):
+
+      cd backend
+      python -c "from app.core.database import Base, engine; from app import models; Base.metadata.create_all(bind=engine)"
+
+    Esta opcion no sustituye a una migracion formal; para produccion se
+    recomienda versionar migraciones Alembic o un script DDL controlado.
+    Tampoco crea el catalogo de parametros ni los roles/usuarios; para estos
+    ultimos use el script seed_auth.py y cargue el catalogo por separado.
+
+3.5 INSTALACION DEL BACKEND (WINDOWS POWERSHELL)
+
+  Desde la raiz del repositorio:
+
+    cd backend
+    py -3.12 -m venv .venv
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+
+  En Linux/macOS:
+
+    cd backend
+    python3.12 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+
+3.6 INICIALIZACION DE ROLES Y USUARIO ADMINISTRADOR
+
+  El script backend/scripts/seed_auth.py es idempotente. Crea o reactiva:
+
+    Roles:
+      Administrador
+      Investigador
+      Tecnico
+
+    Usuario:
+      Correo    : admin@itvh.edu.mx
+      Contrasena: Admin1234!
+      Nombre    : Administrador ITVH
+      Rol       : Administrador
+      Activo    : True
+
+  Ejecucion desde backend, con el entorno virtual activo:
+
+    python scripts/seed_auth.py
+
+  El script carga backend/.env con python-dotenv si esta disponible, inserta
+  los roles que falten, reactiva roles inactivos, crea el administrador si no
+  existe y lo reactiva si ya existe. Muestra las credenciales al finalizar.
+
+  No existe un script en el repositorio que cree el catalogo de parametros
+  (PH, TEMPERATURA, TDS, TURBIDEZ, CONDUCTIVIDAD, O2_PORCENTAJE, O2_PPM,
+  SALINIDAD, RESISTIVIDAD, POTENCIAL_MV). Ese catalogo debe existir en la base
+  de datos para que la ingesta y el entrenamiento funcionen plenamente.
+
+3.7 EJECUCION EN DESARROLLO
+
+  Backend (desde backend, con el entorno virtual activo):
+
+    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+  Verificacion:
+
+    http://localhost:8000/api/v1/health
+    http://localhost:8000/docs
+    http://localhost:8000/api/v1/openapi.json
+
+  Frontend (desde frontend):
+
+    npm install
+    npm run dev
+
+  URL de desarrollo:
+
+    http://localhost:5173
+
+  CORS:
+    main.py configura CORSMiddleware con allow_origins=["http://localhost:5173"].
+    Si el frontend se sirve en otro origen o puerto, debe actualizarse esa lista
+    en el codigo o configurarse por variable de entorno. Actualmente esta
+    hardcodeada.
+
+3.8 EJECUCION EN PRODUCCION
+
+  Backend sin recarga:
+
+    uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  Para multiples workers, evalue primero el uso de memoria del motor ML y de
+  SQLAlchemy. El proyecto no incluye configuracion de Gunicorn ni contenedores.
+
+  Frontend:
+
+    cd frontend
+    npm ci
+    npm run build
+
+  El resultado se genera en frontend/dist. Sirvalo con un servidor estatico
+  (Nginx, IIS, Caddy, etc.) y configure la reescritura de rutas de la SPA hacia
+  index.html para que funcionen rutas como /historial o /predictivo.
+
+  Ajustes obligatorios antes de produccion:
+    - Definir SECRET_KEY segura en backend/.env.
+    - Cambiar la contrasena inicial del administrador.
+    - Configurar CORS con el dominio real del frontend.
+    - Configurar VITE_API_URL con la URL publica de la API.
+    - Servir sobre HTTPS.
+    - Restringir el acceso a PostgreSQL y usar credenciales robustas.
+    - Definir una politica de respaldos.
+
+3.9 COMANDOS DE CALIDAD DEL FRONTEND
+
+  Desde frontend:
+
+    npm run lint        # oxlint
+    npm run build       # tsc -b && vite build
+    npm run preview     # sirve localmente el build de dist
+
+
+================================================================================
+4. ESTRUCTURA DETALLADA DEL REPOSITORIO
+================================================================================
+
+4.1 ARBOL GENERAL
+
+  humedales-web/
+  |
+  +-- package-lock.json                  Lock del paquete raiz (sin package.json raiz)
+  |
+  +-- backend/
+  |   +-- .env                           Configuracion local de PostgreSQL
+  |   +-- .env.example                   Plantilla de variables de entorno
+  |   +-- requirements.txt               Dependencias Python
+  |   +-- inspect_db.py                  Utilidad de inspeccion de tablas/columnas
+  |   +-- app/
+  |   |   +-- __init__.py
+  |   |   +-- main.py                    Punto de entrada FastAPI
+  |   |   +-- api/v1/
+  |   |   |   +-- auth.py                Login, JWT, usuario actual, roles
+  |   |   |   +-- crud.py                CRUD administrativo
+  |   |   |   +-- ml.py                  Endpoints de analisis predictivo
+  |   |   |   +-- router.py              Endpoints de consulta, ingesta y alertas
+  |   |   +-- core/
+  |   |   |   +-- config.py              Settings y URI PostgreSQL
+  |   |   |   +-- database.py            Engine, SessionLocal, Base, get_db
+  |   |   |   +-- security.py            Hash bcrypt y JWT
+  |   |   +-- models/
+  |   |   |   +-- humedal.py             Humedal, Contenedor, Nodo, Lectura
+  |   |   |   +-- infraestructura.py     ConexionContenedor, DispositivoUsuario
+  |   |   |   +-- ml.py                  ModeloML, PrediccionLectura
+  |   |   |   +-- sensor.py              Sensor, SensorParametro
+  |   |   |   +-- sistema.py             Rol, Usuario, Parametro, DetalleLectura, Alerta
+  |   |   +-- schemas/
+  |   |   |   +-- auth.py                LoginRequest, TokenResponse
+  |   |   |   +-- humedal.py             Schemas de infraestructura y lectura/ingesta
+  |   |   |   +-- infraestructura.py     Schemas de conexiones y dispositivos
+  |   |   |   +-- ml.py                  Schemas de modelos, predicciones y entrenamiento
+  |   |   |   +-- sensor.py              Schemas de sensores y vinculos
+  |   |   |   +-- sistema.py             Schemas de usuarios, parametros, alertas
+  |   |   +-- services/
+  |   |       +-- ingesta.py             Procesamiento de paquetes IoT
+  |   |       +-- ml_service.py          Entrenamiento, prediccion y alertas ML
+  |   +-- ml_models/                     Artefactos .joblib entrenados
+  |   +-- scripts/
+  |       +-- seed_auth.py               Seed de roles y administrador
+  |       +-- simulador_iot.py           Simulador de telemetria IoT
+  |
+  +-- frontend/
+  |   +-- index.html
+  |   +-- package.json
+  |   +-- vite.config.ts
+  |   +-- tsconfig.json, tsconfig.app.json, tsconfig.node.json
+  |   +-- tailwind.config.cjs, postcss.config.cjs
+  |   +-- .oxlintrc.json
+  |   +-- public/
+  |   |   +-- favicon.svg
+  |   |   +-- icons.svg
+  |   +-- src/
+  |       +-- main.tsx                   QueryClient, ThemeProvider, render
+  |       +-- App.tsx                    Rutas y guards de autenticacion
+  |       +-- index.css                  Tailwind v4 y paleta institucional
+  |       +-- App.css                    Estilos de plantilla no importados
+  |       +-- assets/                    Imagenes y logos
+  |       +-- components/
+  |       |   +-- WaterQualityDashboard.tsx   Composicion del panel de calidad
+  |       |   +-- WaterGauge.tsx              Medidor tipo gauge
+  |       |   +-- QualityTrendChart.tsx       Serie historica con umbrales
+  |       |   +-- QualityComparisonChart.tsx  Barras turbidez vs TDS
+  |       |   +-- WaterQualityChart.tsx       Grafica legacy no montada en rutas
+  |       |   +-- ThemeToggle.tsx             Selector claro/oscuro
+  |       +-- context/
+  |       |   +-- AuthContext.tsx         Sesion, token, usuario, hasRole
+  |       |   +-- ThemeContext.tsx        Tema persistido en localStorage
+  |       +-- layouts/
+  |       |   +-- MainLayout.tsx          Sidebar, cabecera movil, logout
+  |       +-- pages/
+  |       |   +-- LoginPage.tsx           /login
+  |       |   +-- Dashboard.tsx           /
+  |       |   +-- HistorialPage.tsx       /historial
+  |       |   +-- PredictivoPage.tsx      /predictivo
+  |       |   +-- AlertasPage.tsx         /alertas
+  |       |   +-- HumedalesNodosPage.tsx  /estructura
+  |       |   +-- ConfiguracionPage.tsx   /configuracion
+  |       +-- services/
+  |       |   +-- api.ts                  Cliente HTTP y funciones de API
+  |       +-- types/
+  |       |   +-- index.ts                Interfaces TypeScript
+  |       +-- utils/
+  |           +-- date.ts                 Formato de fechas en espanol
+  |           +-- chartTheme.ts           Paletas de ECharts
+  |
+  +-- docs/
+      +-- manuales/
+          +-- MANUAL_DE_USUARIO.txt
+          +-- MANUAL_TECNICO.txt
+
+4.2 RESPONSABILIDAD DE ARCHIVOS DEL BACKEND
+
+  backend/app/main.py
+    Crea la aplicacion FastAPI, define titulo, version 1.0.0 y openapi_url en
+    /api/v1/openapi.json. Configura CORSMiddleware para
+    http://localhost:5173. Incluye los routers api_v1_router (router.py),
+    auth_router (/auth), crud_router y ml_router (/ml), todos bajo
+    settings.API_V1_STR ("/api/v1"). Define GET /api/v1/health, que ejecuta
+    SELECT 1 y devuelve status, api_version y database_status.
+
+  backend/app/core/config.py
+    Clase Settings (pydantic-settings). Define PROJECT_NAME, API_V1_STR,
+    parametros PostgreSQL, SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES y
+    la propiedad SQLALCHEMY_DATABASE_URI. Lee .env con codificacion UTF-8 y
+    extra="ignore".
+
+  backend/app/core/database.py
+    Crea engine con pool_pre_ping=True, SessionLocal con autocommit=False y
+    autoflush=False, Base declarativa y la dependencia get_db() que abre y
+    cierra la sesion por peticion.
+
+  backend/app/core/security.py
+    CryptContext con esquema bcrypt. Funciones hash_password,
+    verify_password, create_access_token y decode_access_token. El token
+    incluye sub, iat, exp y claims extra (rol). Firma HS256.
+
+  backend/app/api/v1/router.py
+    Endpoints de lectura general, dashboard, ingesta, parametros, detalle,
+    alertas y atencion de alertas. No define prefijo propio; se monta bajo
+    /api/v1.
+
+  backend/app/api/v1/auth.py
+    Router con prefix "/auth". Define bearer_scheme (HTTPBearer), login,
+    /me, get_current_user y require_roles. Es la base del control RBAC.
+
+  backend/app/api/v1/crud.py
+    Router sin prefijo adicional. Contiene altas y ediciones de humedales,
+    contenedores, nodos, sensores, vinculos sensor-parametro, parametros,
+    usuarios y roles. Usa require_infra (Administrador/Investigador) y
+    require_admin (Administrador).
+
+  backend/app/api/v1/ml.py
+    Router con prefix "/ml". Lista modelos, entrena modelos y lista
+    predicciones. Usa require_ml (Administrador/Investigador) para entrenar.
+
+  backend/app/models/humedal.py
+    Modelos SQLAlchemy HumedalModel, ContenedorModel, NodoModel y
+    LecturaModel, con relaciones humedal-contenedor-nodo-lectura.
+
+  backend/app/models/sistema.py
+    Modelos RolModel, UsuarioModel, ParametroModel, DetalleLecturaModel y
+    AlertaModel. Incluye la restriccion compuesta de detalle_lectura hacia
+    sensor_parametro y la propiedad UsuarioModel.rol_nombre.
+
+  backend/app/models/sensor.py
+    Modelos SensorModel y SensorParametroModel, con configuracion JSONB y
+    restricciones unique.
+
+  backend/app/models/ml.py
+    Modelos ModeloMLModel y PrediccionLecturaModel.
+
+  backend/app/models/infraestructura.py
+    Modelos ConexionContenedorModel y DispositivoUsuarioModel. Existen en el
+    esquema y en el ORM, pero no tienen endpoints expuestos actualmente.
+
+  backend/app/schemas/*.py
+    Schemas Pydantic de entrada/salida. En auth.py, humedal.py, ml.py,
+    sensor.py y sistema.py se definen los contratos de la API. En
+    infraestructura.py se definen respuestas para las tablas no expuestas.
+
+  backend/app/services/ingesta.py
+    Logica transaccional de ingesta. Normaliza codigos, resuelve nodo y
+    parametros, aplica prioridad de umbrales, inserta lectura/detalle y crea
+    alertas.
+
+  backend/app/services/ml_service.py
+    Entrenamiento Ridge con rezagos, proyeccion, calculo de confianza,
+    serializacion joblib, registro en modelo_ml, reemplazo de predicciones y
+    generacion de alertas preventivas.
+
+  backend/scripts/seed_auth.py
+    Seed idempotente de roles y administrador.
+
+  backend/scripts/simulador_iot.py
+    Simulador de telemetria con modo HTTP o insercion directa. Crea la
+    estructura de demostracion si no existe.
+
+  backend/inspect_db.py
+    Utilidad de diagnostico que usa psycopg (no psycopg2) para listar tablas
+    y columnas. Requiere el paquete psycopg instalado; no forma parte del
+    runtime de la API.
+
+4.3 RESPONSABILIDAD DE ARCHIVOS DEL FRONTEND
+
+  src/main.tsx
+    Crea QueryClient con defaultOptions: refetchOnWindowFocus=false, retry=1.
+    Envuelve la app con ThemeProvider y QueryClientProvider. Renderiza App en
+    modo StrictMode.
+
+  src/App.tsx
+    Define BrowserRouter, rutas y guards. PublicOnlyRoute redirige a "/" si ya
+    hay sesion; ProtectedRoute redirige a "/login" si no hay sesion. Rutas:
+    /login, /, /historial, /predictivo, /alertas, /estructura, /configuracion.
+    Cualquier ruta desconocida redirige a "/".
+
+  src/layouts/MainLayout.tsx
+    Estructura de la aplicacion autenticada: sidebar fijo en escritorio,
+    menu desplegable en movil, navegacion con NavLink, datos del usuario,
+    boton de cierre de sesion y ThemeToggle. Muestra "PostgreSQL 18.4 |
+    FastAPI" en el pie.
+
+  src/context/AuthContext.tsx
+    Estado global de sesion. Lee humedales_token y humedales_user de
+    localStorage. Al montar con token, valida con fetchMe(); si falla, limpia
+    la sesion. Expone login, logout, loading, isAuthenticated, user, token y
+    hasRole(...roles).
+
+  src/context/ThemeContext.tsx
+    Maneja tema "dark"/"light". Persiste en humedales_theme y aplica clases
+    "dark"/"light" al elemento html y colorScheme.
+
+  src/services/api.ts
+    Cliente HTTP unico. API_BASE_URL toma import.meta.env.VITE_API_URL o el
+    fallback http://localhost:8000/api/v1. Inyecta Authorization: Bearer si
+    existe token. parseError interpreta detail string o lista de errores de
+    validacion. Expone todas las funciones de acceso a la API.
+
+  src/pages/LoginPage.tsx
+    Formulario de correo/contrasena, manejo de error y credenciales iniciales
+    visibles. Al autenticar navega a "/".
+
+  src/pages/Dashboard.tsx
+    Consulta health, humedales, contenedores, nodos y resumen con polling de
+    10 s. Muestra tarjetas, estado de API/DB, panel de calidad y listado de
+    humedales.
+
+  src/pages/HistorialPage.tsx
+    Consulta parametros y mediciones/detalle con polling de 10 s. Filtro por
+    parametro, limite, busqueda local y exportacion CSV con BOM UTF-8.
+
+  src/pages/PredictivoPage.tsx
+    Consulta nodos, parametros, modelos, predicciones e historial. Permite
+    entrenar (Admin/Investigador) con horizonte 12. Dibuja historico vs
+    proyeccion con ECharts, tarjetas resumen, tabla de modelos y tabla de
+    predicciones.
+
+  src/pages/AlertasPage.tsx
+    Consulta alertas con filtro de estado y polling de 10 s. Agrupa
+    severidades y permite PATCH de atencion.
+
+  src/pages/HumedalesNodosPage.tsx
+    Vista jerarquica de estructura. Incluye modales de humedal, contenedor,
+    nodo, sensor y parametros de sensor. Alta/edicion solo para
+    Administrador/Investigador.
+
+  src/pages/ConfiguracionPage.tsx
+    Edicion de rangos globales por parametro (Admin/Investigador) y
+    administracion de usuarios (solo Admin). Muestra tarjetas informativas de
+    backend y base de datos.
+
+  src/components/WaterQualityDashboard.tsx
+    Compone tres WaterGauge, QualityTrendChart y QualityComparisonChart a
+    partir de las ultimas 150 lecturas y del catalogo de parametros.
+
+  src/components/WaterGauge.tsx
+    Gauge ECharts con escala, franja optima, aguja, progreso y estado
+    Optimo/Fuera de rango/Sin datos.
+
+  src/components/QualityTrendChart.tsx
+    Serie temporal suavizada con area, zoom interno, tooltip y markLine de
+    minimo/maximo tomados del parametro o de valores por defecto.
+
+  src/components/QualityComparisonChart.tsx
+    Barras de turbidez (NTU) y TDS (ppm) con doble eje para los ultimos 8
+    registros comparables.
+
+  src/components/WaterQualityChart.tsx
+    Grafica de linea con selector de parametro y limite. No esta importada
+    por ninguna pagina en el estado actual; se conserva como componente
+    legacy/reutilizable.
+
+  src/components/ThemeToggle.tsx
+    Boton de cambio de tema, con variante compacta para movil.
+
+  src/utils/date.ts
+    formatDateTimeEs, formatAxisDate y formatIsoDatesInText. Meses en espanol,
+    formato de 12 horas con a.m./p.m. y reemplazo de fechas ISO en textos.
+
+  src/utils/chartTheme.ts
+    getChartPalette(isDark), PARAM_COLORS y STATE_COLORS para ejes, tooltips,
+    split lines y estados.
+
+  src/types/index.ts
+    Interfaces TypeScript espejo de los schemas: Humedal, Contenedor, Nodo,
+    Lectura, Parametro, DetalleLectura, Alerta, Rol, Usuario, Sensor,
+    SensorParametro, ModeloML, PrediccionLectura, EntrenarMLRequest/Response,
+    etc.
+
+  src/index.css
+    Tailwind v4 mediante @import "tailwindcss" y bloque @theme con paleta
+    institucional. Redefine tonos slate/cyan y variables de modo claro.
+
+  src/App.css
+    Estilos de la plantilla original de Vite. No se importa desde main.tsx ni
+    desde App.tsx; no afecta la interfaz actual.
+
+
+================================================================================
+5. BASE DE DATOS: ARQUITECTURA Y DICCIONARIO
+================================================================================
+
+5.1 MOTOR Y CONEXION
+
+  Motor objetivo : PostgreSQL 18.4
+  Base de datos  : humedales_db
+  Host/puerto    : localhost:5433 (valores por defecto del proyecto)
+  Driver         : psycopg2 (postgresql+psycopg2)
+  ORM            : SQLAlchemy 2.1.8 con declarative_base
+  Esquema        : public
+  Zona horaria   : columnas DateTime(timezone=True); el codigo usa UTC para
+                   marcas generadas por la aplicacion.
+
+5.2 LAS 15 TABLAS
+
+  El esquema real verificado contiene exactamente estas 15 tablas:
+
+    1. alerta
+    2. conexion_contenedor
+    3. contenedor
+    4. detalle_lectura
+    5. dispositivo_usuario
+    6. humedal
+    7. lectura
+    8. modelo_ml
+    9. nodo
+   10. parametro
+   11. prediccion_lectura
+   12. rol
+   13. sensor
+   14. sensor_parametro
+   15. usuario
+
+  Agrupacion funcional:
+
+    Seguridad y usuarios
+      rol, usuario, dispositivo_usuario
+
+    Infraestructura fisica
+      humedal, contenedor, conexion_contenedor, nodo
+
+    Telemetria y catalogo
+      lectura, parametro, detalle_lectura, sensor, sensor_parametro
+
+    Analitica y eventos
+      modelo_ml, prediccion_lectura, alerta
+
+5.3 MODELO HIBRIDO RELACIONAL + EAV
+
+  El sistema combina dos representaciones complementarias de las mediciones:
+
+  A) Tabla lectura: modelo relacional "ancho" por paquete.
+
+     Cada paquete recibido de un nodo genera UNA fila en lectura. La fila
+     contiene columnas fijas para los cinco parametros principales:
+
+       lec_ph
+       lec_temperatura
+       lec_turbidez
+       lec_tds_ppm
+       lec_conductividad_us_cm
+
+     Ademas guarda metadatos del paquete:
+
+       lec_nod_id, lec_fecha_hora, lec_recibido_at, lec_id_paquete,
+       lec_payload_original (JSONB), lec_rssi, lec_secuencia.
+
+     Ventaja: consultas rapidas de series y graficas para los cinco
+     parametros principales, sin joins adicionales.
+     Limitacion: agregar un parametro nuevo requeriria una columna nueva.
+
+  B) Tabla detalle_lectura: modelo EAV (Entity-Attribute-Value).
+
+     Cada parametro medido dentro de un paquete genera UNA fila en
+     detalle_lectura. El "atributo" se representa con det_par_id (FK a
+     parametro) y el "valor" con det_valor_num, det_valor_texto o
+     det_valor_booleano segun el tipo.
+
+     Ventaja: permite agregar parametros al catalogo sin alterar el esquema de
+     lectura. Es la fuente principal del historial detallado y del
+     entrenamiento ML.
+     Costo: requiere joins con parametro y lectura para consultas completas.
+
+  C) Sincronizacion entre ambas representaciones.
+
+     El servicio registrar_ingesta crea la fila lectura, hace flush para
+     obtener lec_id, y luego crea una fila detalle_lectura por cada codigo
+     valido. Para los cinco codigos principales tambien escribe la columna
+     ancha correspondiente en lectura. Para codigos adicionales del catalogo
+     (por ejemplo O2_PPM) solo existe el detalle EAV.
+
+     La relacion es:
+
+       lectura (1) ---- (N) detalle_lectura
+       parametro (1) -- (N) detalle_lectura
+       sensor_parametro (1) -- (N) detalle_lectura  [cuando hay vinculo]
+
+5.4 DICCIONARIO DE TABLAS
+
+  Convenciones:
+    PK = llave primaria
+    FK = llave foranea
+    NN = NOT NULL
+    UQ = restriccion unique
+    JSONB = tipo JSON binario de PostgreSQL
+
+
+--------------------------------------------------------------------------------
+5.4.1 rol
+--------------------------------------------------------------------------------
+
+  Proposito: catalogo de perfiles de acceso.
+
+  Columna            Tipo              Restriccion / valor
+  -----------------  ----------------  ----------------------------------------
+  rol_id             integer           PK
+  rol_nombre         varchar           NN
+  rol_descripcion    varchar           NULL
+  rol_activo         boolean           NN, default true
+
+  Relaciones:
+    rol (1) ---- (N) usuario
+
+  Datos iniciales:
+    1 Administrador
+    2 Investigador
+    3 Tecnico
+
+
+--------------------------------------------------------------------------------
+5.4.2 usuario
+--------------------------------------------------------------------------------
+
+  Proposito: cuentas de acceso a la plataforma.
+
+  Columna            Tipo              Restriccion / valor
+  -----------------  ----------------  ----------------------------------------
+  usr_id             bigint            PK
+  usr_rol_id         integer           NN, FK -> rol.rol_id
+  usr_nombre         varchar           NN
+  usr_apellido       varchar           NULL
+  usr_correo         varchar           NN, UQ
+  usr_password_hash  varchar           NN (hash bcrypt)
+  usr_activo         boolean           NN, default true
+  usr_creado_at      timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Relaciones:
+    usuario (N) ---- (1) rol
+    usuario (1) ---- (N) dispositivo_usuario
+
+  Indice/restriccion:
+    usr_correo es unico. El login compara con lower(usr_correo).
+
+
+--------------------------------------------------------------------------------
+5.4.3 dispositivo_usuario
+--------------------------------------------------------------------------------
+
+  Proposito: registro de dispositivos/tokens por usuario. No tiene endpoints
+  expuestos en la version actual.
+
+  Columna              Tipo              Restriccion / valor
+  -------------------  ----------------  --------------------------------------
+  dis_id               bigint            PK
+  dis_usr_id           bigint            NN, FK -> usuario.usr_id
+  dis_token_hash       varchar(255)      NN, UQ
+  dis_plataforma       varchar(30)       NN
+  dis_activo           boolean           NN, default true
+  dis_creado_at        timestamptz       NN, default CURRENT_TIMESTAMP
+  dis_actualizado_at   timestamptz       NN, default CURRENT_TIMESTAMP
+
+
+--------------------------------------------------------------------------------
+5.4.4 humedal
+--------------------------------------------------------------------------------
+
+  Proposito: sistema artificial de tratamiento/monitoreo.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  hum_id            bigint            PK
+  hum_nombre        varchar           NN
+  hum_descripcion   text              NULL
+  hum_ubicacion     varchar           NULL
+  hum_latitud       numeric           NULL
+  hum_longitud      numeric           NULL
+  hum_activo        boolean           NN, default true
+  hum_creado_at     timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Relaciones:
+    humedal (1) ---- (N) contenedor
+    humedal (1) ---- (N) nodo
+
+
+--------------------------------------------------------------------------------
+5.4.5 contenedor
+--------------------------------------------------------------------------------
+
+  Proposito: seccion, estanque o compartimento dentro de un humedal.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  con_id            bigint            PK
+  con_hum_id        bigint            NN, FK -> humedal.hum_id
+  con_codigo        varchar           NN
+  con_nombre        varchar           NN
+  con_descripcion   text              NULL
+  con_orden         integer           NULL
+  con_activo        boolean           NN, default true
+  con_creado_at     timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Relaciones:
+    contenedor (N) ---- (1) humedal
+    contenedor (1) ---- (N) nodo
+    contenedor (1) ---- (N) conexion_contenedor (origen y destino)
+
+
+--------------------------------------------------------------------------------
+5.4.6 nodo
+--------------------------------------------------------------------------------
+
+  Proposito: dispositivo IoT de monitoreo. Su codigo es la clave de ingesta.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  nod_id            bigint            PK
+  nod_hum_id        bigint            NN, FK -> humedal.hum_id
+  nod_nombre        varchar           NN
+  nod_codigo        varchar           NN (comparado con upper/trim en ingesta)
+  nod_ubicacion     varchar           NULL
+  nod_activo        boolean           NN, default true
+  nod_creado_at     timestamptz       NN, default CURRENT_TIMESTAMP
+  nod_con_id        bigint            NULL, FK -> contenedor.con_id
+
+  Relaciones:
+    nodo (N) ---- (1) humedal
+    nodo (N) ---- (0..1) contenedor
+    nodo (1) ---- (N) lectura
+    nodo (1) ---- (N) sensor
+    nodo (1) ---- (N) alerta
+    nodo (1) ---- (N) prediccion_lectura
+
+
+--------------------------------------------------------------------------------
+5.4.7 conexion_contenedor
+--------------------------------------------------------------------------------
+
+  Proposito: grafo de conexiones entre contenedores. Existe en el esquema, sin
+  endpoints actuales.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  cco_id            bigint            PK
+  cco_origen_id     bigint            NN, FK -> contenedor.con_id
+  cco_destino_id    bigint            NN, FK -> contenedor.con_id
+  cco_descripcion   text              NULL
+  cco_activa        boolean           NN, default true
+  cco_creada_at     timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Restriccion:
+    UQ (cco_origen_id, cco_destino_id) nombre uq_conexion_contenedor.
+
+
+--------------------------------------------------------------------------------
+5.4.8 parametro
+--------------------------------------------------------------------------------
+
+  Proposito: catalogo de variables fisico-quimicas y sus rangos globales.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  par_id            bigint            PK
+  par_codigo        varchar           NN (PH, TEMPERATURA, TURBIDEZ, TDS, ...)
+  par_nombre        varchar           NN
+  par_descripcion   text              NULL
+  par_tipo_valor    varchar           NN, default "numerico"
+  par_unidad_ref    varchar           NULL
+  par_origen        varchar           NN, default "medido"
+  par_minimo        numeric           NULL
+  par_maximo        numeric           NULL
+  par_activo        boolean           NN, default true
+
+  Relaciones:
+    parametro (1) ---- (N) detalle_lectura
+    parametro (1) ---- (N) sensor_parametro
+
+  Datos actuales verificados:
+    PH, TEMPERATURA, TDS, TURBIDEZ, CONDUCTIVIDAD, O2_PORCENTAJE, O2_PPM,
+    SALINIDAD, RESISTIVIDAD, POTENCIAL_MV.
+
+
+--------------------------------------------------------------------------------
+5.4.9 sensor
+--------------------------------------------------------------------------------
+
+  Proposito: sensor fisico instalado en un nodo.
+
+  Columna                 Tipo              Restriccion / valor
+  ----------------------  ----------------  -----------------------------------
+  sen_id                  bigint            PK
+  sen_nod_id              bigint            NN, FK -> nodo.nod_id
+  sen_tipo                varchar(40)       NN
+  sen_modelo              varchar(100)      NULL
+  sen_unidad              varchar(30)       NULL
+  sen_fecha_instalacion   date              NULL
+  sen_activo              boolean           NN, default true
+  sen_fabricante          varchar(100)      NULL
+  sen_numero_serie        varchar(120)      NULL
+  sen_configuracion       jsonb             NN, default {}
+
+  Relaciones:
+    sensor (N) ---- (1) nodo
+    sensor (1) ---- (N) sensor_parametro
+
+
+--------------------------------------------------------------------------------
+5.4.10 sensor_parametro
+--------------------------------------------------------------------------------
+
+  Proposito: vinculo sensor-parametro con unidad, resolucion y umbrales
+  especificos. Estos umbrales tienen prioridad sobre los globales.
+
+  Columna             Tipo              Restriccion / valor
+  ------------------  ----------------  -------------------------------------
+  senpar_id           bigint            PK
+  senpar_sen_id       bigint            NN, FK -> sensor.sen_id
+  senpar_par_id       bigint            NN, FK -> parametro.par_id
+  senpar_unidad       varchar(30)       NN
+  senpar_resolucion   numeric           NULL
+  senpar_minimo       numeric           NULL
+  senpar_maximo       numeric           NULL
+  senpar_config       jsonb             NN, default {}
+  senpar_activo       boolean           NN, default true
+
+  Restricciones:
+    UQ (senpar_sen_id, senpar_par_id) nombre uq_sensor_parametro
+    UQ (senpar_id, senpar_par_id) nombre uq_sensor_parametro_par
+
+  Relaciones:
+    sensor_parametro (N) ---- (1) sensor
+    sensor_parametro (N) ---- (1) parametro
+    sensor_parametro (1) ---- (N) detalle_lectura [via det_senpar_id]
+
+
+--------------------------------------------------------------------------------
+5.4.11 lectura
+--------------------------------------------------------------------------------
+
+  Proposito: cabecera de un paquete de telemetria recibido de un nodo.
+
+  Columna                    Tipo              Restriccion / valor
+  -------------------------  ----------------  -------------------------------
+  lec_id                     bigint            PK
+  lec_nod_id                 bigint            NN, FK -> nodo.nod_id
+  lec_ph                     numeric           NULL
+  lec_temperatura            numeric           NULL
+  lec_turbidez               numeric           NULL
+  lec_tds_ppm                numeric           NULL
+  lec_conductividad_us_cm    numeric           NULL
+  lec_fecha_hora             timestamptz       NULL (fecha de captura)
+  lec_recibido_at            timestamptz       NN, default CURRENT_TIMESTAMP
+  lec_id_paquete             varchar           NULL (generado "ing-xxxxxxxxxxxx")
+  lec_payload_original       jsonb             NULL
+  lec_rssi                   integer           NULL
+  lec_secuencia              bigint            NULL (se iguala a lec_id)
+
+  Relaciones:
+    lectura (N) ---- (1) nodo
+    lectura (1) ---- (N) detalle_lectura
+    lectura (1) ---- (N) alerta
+    lectura (1) ---- (N) prediccion_lectura
+
+  Nota:
+    El servicio de ingesta actual no llena lec_payload_original ni lec_rssi,
+    aunque las columnas existen. lec_secuencia se asigna al lec_id tras el
+    flush.
+
+
+--------------------------------------------------------------------------------
+5.4.12 detalle_lectura
+--------------------------------------------------------------------------------
+
+  Proposito: valor individual por parametro (modelo EAV). Es la tabla base del
+  historial y del entrenamiento ML.
+
+  Columna              Tipo              Restriccion / valor
+  -------------------  ----------------  --------------------------------------
+  det_id               bigint            PK
+  det_lec_id           bigint            NN, FK -> lectura.lec_id
+  det_par_id           bigint            NN, FK -> parametro.par_id
+  det_senpar_id        bigint            NULL (parte de FK compuesta)
+  det_valor_num        numeric           NULL
+  det_valor_texto      text              NULL
+  det_valor_booleano   boolean           NULL
+  det_unidad           varchar           NULL
+  det_valor_original   text              NULL
+  det_estado           varchar           NN, default "valido"
+  det_num_muestras     integer           NULL
+  det_creado_at        timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Restriccion compuesta:
+    FK (det_senpar_id, det_par_id) ->
+      sensor_parametro (senpar_id, senpar_par_id)
+    nombre fk_detalle_sensor_parametro
+
+  Estados usados por la ingesta:
+    valido
+    fuera_rango
+
+  El codigo ML tambien tolera estados "ok" y "fuera_rango" al leer series.
+
+  Nota:
+    La FK compuesta exige que, si det_senpar_id no es NULL, el par
+    (senpar_id, det_par_id) exista en sensor_parametro. Por eso la ingesta usa
+    el senpar_id del vinculo activo del nodo para ese parametro.
+
+
+--------------------------------------------------------------------------------
+5.4.13 alerta
+--------------------------------------------------------------------------------
+
+  Proposito: eventos de anomalia reales o preventivos.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  ale_id            bigint            PK
+  ale_nod_id        bigint            NN, FK -> nodo.nod_id
+  ale_lectura_id    bigint            NULL, FK -> lectura.lec_id
+  ale_tipo          varchar           NN
+  ale_severidad     varchar           NN, default "media"
+  ale_titulo        varchar           NN
+  ale_descripcion   text              NULL
+  ale_generada_at   timestamptz       NN, default CURRENT_TIMESTAMP
+  ale_atendida_at   timestamptz       NULL
+  ale_estado        varchar           NN, default "pendiente"
+
+  Tipos generados:
+    fuera_de_rango
+    prediccion_fuera_rango
+
+  Severidades generadas por el codigo:
+    critica
+    alta
+
+  Estados:
+    pendiente
+    atendida
+
+  Relaciones:
+    alerta (N) ---- (1) nodo
+    alerta (N) ---- (0..1) lectura
+
+
+--------------------------------------------------------------------------------
+5.4.14 modelo_ml
+--------------------------------------------------------------------------------
+
+  Proposito: metadatos de cada modelo entrenado y ruta de su artefacto.
+
+  Columna           Tipo              Restriccion / valor
+  ----------------  ----------------  -----------------------------------------
+  mod_id            bigint            PK
+  mod_nombre        varchar(150)      NN
+  mod_version       varchar(50)       NN (formato vAAAAMMDDHHMMSS)
+  mod_descripcion   text              NULL
+  mod_algoritmo     varchar(100)      NULL
+  mod_ruta_archivo  text              NULL (relativa a backend/)
+  mod_entrenado_at  timestamptz       NULL
+  mod_activo        boolean           NN, default true
+  mod_creado_at     timestamptz       NN, default CURRENT_TIMESTAMP
+
+  Restriccion:
+    UQ (mod_nombre, mod_version) nombre uq_modelo_version.
+
+  Relaciones:
+    modelo_ml (1) ---- (N) prediccion_lectura
+
+  Nombres generados:
+    pred_<NODO>_<PARAMETRO> con caracteres no alfanumericos reemplazados por
+    guion bajo y truncado a 150 caracteres.
+
+  Artefactos actuales en backend/ml_models:
+    pred_NODO-DEMO-01_PH.joblib
+    pred_NODO-DEMO-01_TEMPERATURA.joblib
+    pred_NODO-DEMO-01_TURBIDEZ.joblib
+    pred_NODO-DEMO-01_TDS.joblib
+    pred_NODO-DEMO-01_CONDUCTIVIDAD.joblib
+
+
+--------------------------------------------------------------------------------
+5.4.15 prediccion_lectura
+--------------------------------------------------------------------------------
+
+  Proposito: proyecciones futuras generadas por los modelos.
+
+  Columna               Tipo              Restriccion / valor
+  --------------------  ----------------  ------------------------------------
+  pre_id                bigint            PK
+  pre_nod_id            bigint            NN, FK -> nodo.nod_id
+  pre_mod_id            bigint            NN, FK -> modelo_ml.mod_id
+  pre_lectura_ref_id    bigint            NULL, FK -> lectura.lec_id
+  pre_parametro         varchar(50)       NN (codigo normalizado)
+  pre_valor_predicho    numeric(14,5)     NN
+  pre_unidad             varchar(30)       NULL
+  pre_fecha_objetivo    timestamptz       NULL
+  pre_generado_at       timestamptz       NN, default CURRENT_TIMESTAMP
+  pre_confianza         numeric(5,4)      NULL (0.0000 a 0.9900)
+
+  Relaciones:
+    prediccion_lectura (N) ---- (1) nodo
+    prediccion_lectura (N) ---- (1) modelo_ml
+    prediccion_lectura (N) ---- (0..1) lectura
+
+  Comportamiento:
+    Al entrenar un nodo/parametro se eliminan las predicciones previas de ese
+    mismo nodo y parametro y se insertan las nuevas. pre_lectura_ref_id apunta
+    a la ultima lectura usada como referencia.
+
+5.5 RESPALDO Y RESTAURACION
+
+  Herramientas: pg_dump y pg_restore/psql de PostgreSQL 18.
+
+  Respaldo en formato custom (recomendado):
+
+    $env:PGPASSWORD="postgres"
+    & "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" `
+        -h localhost -p 5433 -U postgres -d humedales_db `
+        -F c -f "C:\respaldos\humedales_db_2026-12-02.backup"
+
+  Respaldo en SQL plano:
+
+    & "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" `
+        -h localhost -p 5433 -U postgres -d humedales_db `
+        -f "C:\respaldos\humedales_db_2026-12-02.sql"
+
+  Restauracion custom sobre una base existente:
+
+    & "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" `
+        -h localhost -p 5433 -U postgres -d humedales_db `
+        --clean --if-exists "C:\respaldos\humedales_db_2026-12-02.backup"
+
+  Restauracion SQL plano:
+
+    & "C:\Program Files\PostgreSQL\18\bin\psql.exe" `
+        -h localhost -p 5433 -U postgres -d humedales_db `
+        -f "C:\respaldos\humedales_db_2026-12-02.sql"
+
+  Recomendaciones:
+    - Programar respaldos fuera de ventanas de ingesta intensiva.
+    - Verificar periodicamente la restauracion en una base de pruebas.
+    - Respaldar tambien backend/ml_models, aunque los modelos pueden
+      regenerarse entrenando de nuevo.
+    - No respaldar unicamente la base: conserve el SECRET_KEY si necesita que
+      los tokens vigentes sigan siendo validos tras una migracion.
+
+5.6 CONSULTAS UTILES DE OPERACION
+
+  Conteo de tablas:
+
+    SELECT count(*) FROM lectura;
+    SELECT count(*) FROM detalle_lectura;
+    SELECT count(*) FROM alerta;
+
+  Ultimas lecturas de un nodo:
+
+    SELECT lec_id, lec_fecha_hora, lec_ph, lec_temperatura, lec_turbidez,
+           lec_tds_ppm, lec_conductividad_us_cm
+    FROM lectura
+    WHERE lec_nod_id = 1
+    ORDER BY lec_fecha_hora DESC NULLS LAST
+    LIMIT 20;
+
+  Detalle por parametro:
+
+    SELECT dl.det_id, p.par_codigo, dl.det_valor_num, dl.det_unidad,
+           dl.det_estado, dl.det_creado_at
+    FROM detalle_lectura dl
+    JOIN parametro p ON p.par_id = dl.det_par_id
+    ORDER BY dl.det_creado_at DESC
+    LIMIT 50;
+
+  Alertas pendientes:
+
+    SELECT ale_id, ale_nod_id, ale_tipo, ale_severidad, ale_titulo,
+           ale_generada_at
+    FROM alerta
+    WHERE ale_estado = 'pendiente'
+    ORDER BY ale_generada_at DESC;
+
+
+================================================================================
+6. DOCUMENTACION TECNICA DEL BACKEND
+================================================================================
+
+6.1 main.py
+
+  - Crea FastAPI con title=settings.PROJECT_NAME ("Humedales Web API"),
+    version "1.0.0" y openapi_url="/api/v1/openapi.json".
+  - Agrega CORSMiddleware con allow_origins=["http://localhost:5173"],
+    allow_credentials=True, allow_methods=["*"] y allow_headers=["*"].
+  - Incluye:
+      api_v1_router   -> /api/v1
+      auth_router     -> /api/v1/auth
+      crud_router     -> /api/v1
+      ml_router       -> /api/v1/ml
+  - GET /api/v1/health:
+      Ejecuta SELECT 1.
+      Devuelve:
+        {
+          "status": "ok",
+          "api_version": "1.0.0",
+          "database_status": "connected" | "disconnected: <error>"
+        }
+      Siempre responde HTTP 200, incluso si la base falla; el estado se refleja
+      en database_status.
+
+6.2 core/config.py
+
+  Settings (pydantic-settings) con:
+    PROJECT_NAME = "Humedales Web API"
+    API_V1_STR = "/api/v1"
+    POSTGRES_HOST = "localhost"
+    POSTGRES_PORT = 5433
+    POSTGRES_USER = "postgres"
+    POSTGRES_PASSWORD = "postgres"
+    POSTGRES_DB = "humedales_db"
+    SECRET_KEY = "humedales-web-dev-secret-change-in-production"
+    ALGORITHM = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES = 120
+
+  SQLALCHEMY_DATABASE_URI construye la cadena psycopg2. Lee .env con
+  SettingsConfigDict(env_file=".env", env_file_encoding="utf-8",
+  extra="ignore").
+
+6.3 core/database.py
+
+  engine = create_engine(uri, pool_pre_ping=True)
+  SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+  Base = declarative_base()
+  get_db() entrega una sesion y la cierra en finally.
+
+  No se ejecuta create_all() al iniciar la aplicacion. El esquema debe existir.
+
+6.4 core/security.py: flujo JWT y hashing bcrypt
+
+  Hashing:
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    hash_password(password) -> hash bcrypt.
+    verify_password(plain, hash) -> bool; captura ValueError/TypeError y
+    devuelve False ante hashes invalidos.
+
+  Creacion de token:
+    create_access_token(subject, expires_delta=None, extra_claims=None)
+      now = datetime.now(timezone.utc)
+      exp = now + (expires_delta or timedelta(minutes=120))
+      payload = {"sub": str(subject), "iat": now, "exp": exp}
+      payload.update(extra_claims)
+      jwt.encode(payload, SECRET_KEY, algorithm="HS256")
+
+    En el login, extra_claims = {"rol": user.rol.rol_nombre}.
+
+  Decodificacion:
+    decode_access_token(token)
+      jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+
+  Flujo completo de autenticacion:
+    1. POST /api/v1/auth/login recibe correo y password.
+    2. Normaliza correo (strip + lower) y busca usuario con lower(usr_correo).
+    3. Rechaza si no existe, si usr_activo es False o si verify_password falla.
+       Respuesta 401 con "Correo o contrasena incorrectos".
+    4. Crea token con sub=usr_id y claim rol.
+    5. Devuelve TokenResponse {access_token, token_type="bearer", usuario}.
+    6. El frontend guarda el token y lo envia como Authorization: Bearer.
+    7. get_current_user valida esquema Bearer, decodifica, convierte sub a int,
+       carga el usuario y exige usr_activo. Si algo falla, responde 401 con
+       "No autenticado o token invalido".
+    8. require_roles(allowed_roles) compara current_user.rol.rol_nombre y
+       responde 403 "No tiene permisos para realizar esta operacion" si no
+       coincide.
+
+  Consideraciones:
+    - No hay refresh token.
+    - No hay revocacion de tokens; desactivar el usuario bloquea nuevas
+      peticiones porque get_current_user valida usr_activo.
+    - El claim rol del token no se usa para autorizar; se consulta el rol
+      actual en base de datos.
+
+6.5 services/ingesta.py
+
+  Constantes:
+    COLUMNA_POR_CODIGO:
+      PH -> lec_ph
+      TEMPERATURA -> lec_temperatura
+      TURBIDEZ -> lec_turbidez
+      TDS -> lec_tds_ppm
+      CONDUCTIVIDAD -> lec_conductividad_us_cm
+
+    ALIAS_CODIGOS:
+      PH_AGUA -> PH
+      TEMPERATURA_C -> TEMPERATURA
+      TEMPERATURA_AGUA -> TEMPERATURA
+      TURBIDEZ_NTU -> TURBIDEZ
+      TDS_PPM -> TDS
+      CONDUCTIVIDAD_US_CM -> CONDUCTIVIDAD
+      CONDUCTIVIDAD_ELECTRICA -> CONDUCTIVIDAD
+
+  Excepciones controladas:
+    NodoNoEncontradoError -> HTTP 404
+    LecturaInvalidaError   -> HTTP 422
+
+  Algoritmo de registrar_ingesta(db, nodo_codigo, lecturas, fecha_hora=None):
+
+    1. Valida que nodo_codigo no este vacio.
+    2. Busca el nodo con:
+         upper(trim(nod_codigo)) = upper(codigo recibido)
+       Si no existe, lanza NodoNoEncontradoError.
+    3. Normaliza cada clave de lecturas:
+         strip, upper, espacios y guiones a guion bajo.
+       Aplica ALIAS_CODIGOS.
+       Convierte el valor a float; si no es numerico, lanza
+       LecturaInvalidaError. Ignora valores None.
+       Si no queda ningun valor, lanza LecturaInvalidaError.
+    4. Busca en parametro los codigos normalizados con
+       upper(par_codigo) IN (...).
+       Construye parametros_por_codigo.
+       Si ninguno existe, lanza LecturaInvalidaError.
+    5. Calcula ignorados = codigos que no existen en el catalogo.
+       valores_validos = solo los que si existen.
+    6. Consulta sensores activos del nodo:
+         sensor_parametro JOIN parametro JOIN sensor
+         WHERE sensor.sen_nod_id = nodo.nod_id
+           AND sensor.sen_activo IS TRUE
+           AND sensor_parametro.senpar_activo IS TRUE
+       Construye sensores_por_codigo (primer vinculo por codigo).
+    7. Crea LecturaModel con:
+         lec_nod_id = nodo.nod_id
+         lec_fecha_hora = fecha_hora o now(UTC)
+         lec_recibido_at = now(UTC)
+         lec_id_paquete = "ing-" + uuid4().hex[:12]
+       Asigna las columnas anchas de los cinco codigos principales.
+    8. db.add(lectura); db.flush(); lec_id = lectura.lec_id;
+       lectura.lec_secuencia = lec_id.
+    9. Por cada codigo valido:
+         parametro = parametros_por_codigo[codigo]
+         sensor_link = sensores_por_codigo.get(codigo)
+         minimo = senpar_minimo si el vinculo existe y no es NULL;
+                  si no, par_minimo global; si no, None.
+         maximo = senpar_maximo si el vinculo existe y no es NULL;
+                  si no, par_maximo global; si no, None.
+         severidad = _severidad_fuera_rango(valor, minimo, maximo)
+         unidad = senpar_unidad si hay vinculo; si no, par_unidad_ref.
+         Inserta DetalleLecturaModel:
+           det_lec_id, det_par_id,
+           det_senpar_id = senpar_id si hay vinculo,
+           det_valor_num = valor,
+           det_unidad = unidad,
+           det_valor_original = str(valor),
+           det_estado = "fuera_rango" si severidad else "valido",
+           det_creado_at = now(UTC).
+         Si hay severidad, inserta AlertaModel:
+           ale_nod_id, ale_lectura_id=lec_id,
+           ale_tipo="fuera_de_rango",
+           ale_severidad=severidad,
+           ale_titulo="<parametro> fuera de rango",
+           ale_descripcion con nodo, valor, unidad, rango,
+           ale_generada_at=now(UTC),
+           ale_estado="pendiente".
+         Acumula el titulo en alertas_generadas.
+   10. db.commit(). Si cualquier excepcion ocurre, db.rollback() y se
+       propaga.
+   11. Devuelve:
+         {
+           "lectura_id": int,
+           "nodo_id": int,
+           "nodo_codigo": str,
+           "detalles_insertados": int,
+           "alertas_generadas": int,
+           "parametros_ignorados": [str],
+           "alertas": [str]
+         }
+
+  Calculo de severidad:
+
+    exceso = 0.0
+    si minimo no es None y valor < minimo:
+        exceso = (minimo - valor) / max(abs(minimo), 1e-9)
+    si no, si maximo no es None y valor > maximo:
+        exceso = (valor - maximo) / max(abs(maximo), 1e-9)
+    si no esta fuera de rango: None
+    si exceso >= 0.15: "critica"
+    si no: "alta"
+
+  Observaciones tecnicas:
+    - Si el minimo configurado es 0 y el valor es negativo, el denominador es
+      1e-9 y el exceso resulta muy grande; la alerta sera critica.
+    - Los parametros del catalogo sin columna ancha (por ejemplo O2_PPM) se
+      almacenan solo en detalle_lectura.
+    - El servicio no usa lec_payload_original ni lec_rssi.
+    - No hay deduplicacion por lec_id_paquete ni por lec_secuencia.
+
+6.6 services/ml_service.py
+
+  Objetivo:
+    Entrenar un modelo por nodo y parametro a partir de la serie historica de
+    detalle_lectura + lectura, proyectar horizontes futuros, guardar el
+    artefacto .joblib, registrar metadatos y generar alertas preventivas.
+
+  Constantes:
+    BACKEND_DIR = parents[2] de app/services/ml_service.py -> backend/
+    ML_MODELS_DIR = backend/ml_models
+    PARAMETROS_POR_DEFECTO = [PH, TEMPERATURA, TURBIDEZ, TDS, CONDUCTIVIDAD]
+    ALGORITMO_LAG = "Ridge (regresion con rezagos temporales)"
+    ALGORITMO_TENDENCIA = "Ridge (tendencia temporal)"
+    INTERVALO_MINIMO_SEGUNDOS = 60
+    INTERVALO_MAXIMO_SEGUNDOS = 7 dias = 604800
+
+  Lectura de la serie (_leer_serie):
+    SELECT coalesce(lec_fecha_hora, det_creado_at) AS fecha,
+           det_valor_num, det_estado, lec_id
+    FROM detalle_lectura
+    JOIN lectura ON det_lec_id = lec_id
+    WHERE lec_nod_id = :nodo_id
+      AND det_par_id = :par_id
+      AND det_valor_num IS NOT NULL
+    ORDER BY fecha ASC
+
+    Filtra estados permitidos: None, "valido", "ok", "fuera_rango".
+    Descarta valores/fechas nulos.
+    Si la fecha no tiene zona horaria, la marca como UTC.
+    Devuelve lista de (fecha, valor, lec_id).
+
+  Estimacion del intervalo (_estimar_intervalo):
+    Calcula diferencias positivas entre fechas consecutivas.
+    Usa la mediana; si no hay diferencias, 3600 segundos.
+    Limita el resultado entre 60 y 604800 segundos.
+
+  Entrenamiento (_entrenar_modelo):
+    n = cantidad de valores.
+    Si n < 2: MLServiceError("Se requieren al menos 2 lecturas historicas").
+    n_lags = 3 si n >= 12; 2 si n >= 6; 1 en otro caso.
+    filas = n - n_lags.
+
+    Si filas >= 2:
+      X = [[valor[i-1], valor[i-2], ... valor[i-n_lags]] para i desde n_lags]
+      y = valores[n_lags:]
+      modelo = Ridge(alpha=1.0).fit(X, y)
+      r2 = modelo.score(X, y) si len(y) >= 2; si no 0.0
+      estrategia = "lag"
+
+    Si filas < 2 (series muy cortas, por ejemplo n=2 con n_lags=1 produce
+    filas=1; o n=3 con n_lags=1 produce filas=2 y si entra en lag):
+      t0 = now(UTC)
+      X = arange(n).reshape(-1, 1)
+      y = valores
+      modelo = Ridge(alpha=1.0).fit(X, y)
+      r2 = modelo.score(X, y)
+      estrategia = "tiempo"
+
+    Nota: _nuevo_ridge() importa Ridge de sklearn.linear_model y devuelve
+    Ridge(alpha=1.0). La importacion de sklearn es diferida dentro de la
+    funcion para no cargarla al importar el modulo.
+
+  Limites historicos (_limites_historicos):
+    desviacion = std(valores)
+    si desviacion <= 0:
+      desviacion = max(abs(mean(valores)) * 0.01, 0.01)
+    limite inferior = min(valores) - 3 * desviacion
+    limite superior = max(valores) + 3 * desviacion
+    Las proyecciones se recortan (clamp) a este intervalo para evitar valores
+    absurdos.
+
+  Proyeccion (_proyectar):
+    historial = copia de valores.
+    ultima_fecha = fechas[-1].
+    Para paso = 1..horizonte:
+      Si estrategia == "lag":
+        X = [[historial[-1], historial[-2], ..., historial[-n_lags]]]
+      Si estrategia == "tiempo":
+        X = [[len(valores) - 1 + paso]]
+      valor = modelo.predict(X)[0]
+      valor = clamp(valor, minimo_historico, maximo_historico)
+      historial.append(valor)
+      fecha = ultima_fecha + timedelta(seconds=intervalo * paso)
+      confianza = _confianza(len(valores), r2, paso)
+    Devuelve lista de {fecha, valor redondeado a 5 decimales, confianza}.
+
+  Confianza (_confianza):
+    calidad = clamp(r2, 0, 1) si r2 es finito; si no, 0.
+    suficiencia = min(1, n_muestras / 24)
+    base = 0.25 + 0.45 * calidad + 0.30 * suficiencia
+    decadencia = 0.985 ** paso
+    confianza = clamp(base * decadencia, 0.05, 0.99)
+    se redondea a 4 decimales.
+
+    Interpretacion:
+      - A mayor R2, mayor confianza.
+      - Mas muestras (hasta 24) aumentan la confianza base.
+      - La confianza decae con cada intervalo futuro.
+      - Nunca baja de 0.05 ni supera 0.99.
+
+  Registro del modelo (_registrar_modelo):
+    nombre = "pred_" + sanitize(nodo_codigo + "_" + par_codigo), max 150.
+    ruta = ML_MODELS_DIR / f"{nombre}.joblib".
+    algoritmo = ALGORITMO_LAG o ALGORITMO_TENDENCIA.
+    descripcion incluye parametro, nodo, n lecturas y R2.
+    Busca el ultimo ModeloMLModel con mod_nombre == nombre.
+    Si no existe, crea uno con version, descripcion, algoritmo, ruta relativa,
+    mod_entrenado_at=ahora, mod_activo=True, mod_creado_at=ahora.
+    Si existe, actualiza version, descripcion, algoritmo, ruta,
+    mod_entrenado_at y mod_activo=True.
+    db.flush() y devuelve (modelo, ruta).
+
+  Entrenamiento por parametro (_entrenar_parametro):
+    1. Normaliza codigo.
+    2. Lee la serie. Si len(serie) < 2, devuelve estado "omitido".
+    3. Calcula fechas, valores, referencia = ultimo lec_id, intervalo.
+    4. Entrena modelo y proyecta horizonte.
+    5. Genera version = "v" + now.strftime("%Y%m%d%H%M%S").
+    6. Registra modelo en BD.
+    7. Serializa con joblib.dump en la ruta:
+         {
+           "modelo": modelo_sk,
+           "estrategia": "lag" | "tiempo",
+           "n_lags": int,
+           "parametro": codigo,
+           "unidad": par_unidad_ref,
+           "nodo_id": int,
+           "nodo_codigo": str,
+           "version": str,
+           "r2": float,
+           "intervalo_segundos": int,
+           "ultima_fecha": ISO,
+           "ultimos_valores": lista de los ultimos max(n_lags,1) valores
+         }
+    8. Elimina predicciones previas del mismo pre_nod_id y pre_parametro.
+    9. Inserta una PrediccionLecturaModel por cada proyeccion:
+         pre_nod_id, pre_mod_id, pre_lectura_ref_id=referencia,
+         pre_parametro=codigo, pre_valor_predicho, pre_unidad,
+         pre_fecha_objetivo, pre_generado_at=ahora, pre_confianza.
+   10. Evalua cada proyeccion con _severidad_fuera_rango usando los limites
+       globales par_minimo/par_maximo.
+   11. Si hay proyecciones fuera de rango:
+         - Elimina alertas pendientes previas del mismo nodo, tipo
+           "prediccion_fuera_rango", estado "pendiente" y descripcion que
+           contenga el nombre del parametro (ILIKE %nombre%).
+         - Genera UNA alerta nueva con:
+             ale_tipo = "prediccion_fuera_rango"
+             ale_severidad = "critica" si alguna proyeccion es critica; si no,
+                             la severidad de la primera.
+             ale_titulo = "Prediccion fuera de rango: <parametro>"
+             ale_descripcion con valor, unidad, nodo, fecha objetivo, rango y
+                             conteo de intervalos fuera de rango.
+             ale_lectura_id = referencia
+             ale_estado = "pendiente"
+         - Devuelve alertas = 1.
+   12. Calcula confianza_promedio.
+   13. Devuelve un diccionario con estado "entrenado", mensaje, modelo_id,
+       modelo_nombre, modelo_version, algoritmo, r2, intervalo_segundos,
+       predicciones, alertas y confianza_promedio.
+
+  Orquestacion (entrenar_y_predecir):
+    - Recibe nodo_id, parametros opcional, horizonte=12.
+    - Busca el nodo; si no existe, MLServiceError -> HTTP 404.
+    - Normaliza y deduplica codigos; si no se pasan parametros usa los cinco
+      por defecto.
+    - Busca parametros activos con upper(par_codigo) IN (...).
+    - Por cada codigo:
+        - Si no existe/inactivo: resultado "omitido".
+        - Si existe: ejecuta _entrenar_parametro dentro de
+          with db.begin_nested(); si hay excepcion, agrega resultado "error"
+          sin abortar los demas parametros.
+    - db.commit() al final.
+    - Devuelve:
+        {
+          "nodo_id": int,
+          "nodo_codigo": str,
+          "modelos_entrenados": int,
+          "predicciones_generadas": int,
+          "alertas_generadas": int,
+          "resultados": [ ... ]
+        }
+
+  Consideraciones:
+    - El estado de error se captura por parametro; el resto continua.
+    - Las predicciones se reemplazan por nodo+parametro, no por modelo.
+    - Los modelos se actualizan por nombre; no se crea una fila nueva para
+      cada version, se reutiliza la fila del mismo mod_nombre.
+    - Si falla el joblib.dump dentro de begin_nested, se revierte la
+      transaccion anidada de ese parametro.
+    - El servicio no elimina artefactos .joblib antiguos; sobrescribe el mismo
+      nombre de archivo.
+
+6.7 Manejo de errores del backend
+
+  401 Unauthorized
+    Token ausente, mal formado, expirado, usuario inexistente o inactivo.
+    Login con credenciales incorrectas.
+
+  403 Forbidden
+    Rol sin permiso para la operacion (require_roles).
+
+  404 Not Found
+    Entidad no encontrada: humedal, contenedor, nodo, sensor, parametro,
+    usuario, rol, alerta, vinculo sensor-parametro, nodo de ingesta o nodo de
+    entrenamiento.
+
+  409 Conflict
+    Violacion de integridad (correo duplicado, unique constraints, FKs).
+    En create_usuario se devuelve 409 explicito si el correo ya existe.
+
+  422 Unprocessable Entity
+    Validacion Pydantic (tipos, longitudes, rangos como horizonte 1..48,
+    limit 1..500, etc.) o LecturaInvalidaError en ingesta.
+
+  Formato de error FastAPI:
+    {"detail": "mensaje"} o {"detail": [{"msg": "...", ...}]} para validacion.
+
+6.8 Inventario completo de endpoints REST
+
+  Prefijo global: /api/v1
+
+  Convenciones de la columna ROL:
+    - "Publico" = sin dependencia de autenticacion en el codigo.
+    - "Bearer" = requiere token valido (get_current_user).
+    - "Admin/Inv" = require_roles(["Administrador", "Investigador"]).
+    - "Admin" = require_roles(["Administrador"]).
+    - "Sin guard" = el endpoint no declara dependencia de usuario ni rol; la
+      proteccion existe solo en la interfaz. Esto aplica a la mayoria de GET y
+      a la ingesta y atencion de alertas.
+
+  METODO  RUTA                                         ROL        DESCRIPCION
+  ------  -------------------------------------------  ---------  -------------
+  GET     /health                                      Publico    Salud API/DB
+  POST    /auth/login                                  Publico    Login JWT
+  GET     /auth/me                                     Bearer     Usuario actual
+
+  GET     /dashboard/resumen                           Sin guard  Total lecturas
+  GET     /humedales                                   Sin guard  Lista humedales
+  POST    /humedales                                   Admin/Inv  Crea humedal
+  PATCH   /humedales/{hum_id}                          Admin/Inv  Edita humedal
+  GET     /contenedores                                Sin guard  Lista contenedores
+  POST    /contenedores                                Admin/Inv  Crea contenedor
+  PATCH   /contenedores/{con_id}                       Admin/Inv  Edita contenedor
+  GET     /nodos                                       Sin guard  Lista nodos
+  POST    /nodos                                       Admin/Inv  Crea nodo
+  PATCH   /nodos/{nod_id}                              Admin/Inv  Edita nodo
+  GET     /mediciones                                  Sin guard  Lecturas recientes
+  GET     /mediciones/graficas                         Sin guard  Lecturas asc
+  GET     /mediciones/detalle                          Sin guard  Detalle EAV
+  POST    /lecturas/ingesta                            Sin guard  Ingesta IoT
+
+  GET     /parametros                                  Sin guard  Parametros activos
+  PATCH   /parametros/{par_id}                         Admin/Inv  Rangos globales
+
+  GET     /alertas                                     Sin guard  Lista alertas
+  PATCH   /alertas/{ale_id}/atender                    Sin guard  Atiende alerta
+
+  GET     /sensores                                    Sin guard  Lista sensores
+  POST    /sensores                                    Admin/Inv  Crea sensor
+  PATCH   /sensores/{sen_id}                           Admin/Inv  Edita sensor
+  GET     /sensores/{sen_id}/parametros                Sin guard  Vinculos sensor
+  POST    /sensores/{sen_id}/parametros                Admin/Inv  Vincula parametro
+  PATCH   /sensores/{sen_id}/parametros/{senpar_id}    Admin/Inv  Edita umbrales
+
+  GET     /roles                                       Admin      Lista roles
+  GET     /usuarios                                    Admin      Lista usuarios
+  POST    /usuarios                                    Admin      Crea usuario
+  PATCH   /usuarios/{usr_id}                           Admin      Edita usuario
+
+  GET     /ml/modelos                                  Sin guard  Lista modelos
+  POST    /ml/entrenar                                 Admin/Inv  Entrena/proyecta
+  GET     /ml/predicciones                             Sin guard  Lista predicciones
+
+  Detalle de parametros, cuerpo y respuesta:
+
+  GET /health
+    Parametros: ninguno.
+    Respuesta 200: {status, api_version, database_status}.
+
+  POST /auth/login
+    Cuerpo: {correo: str(3..254), password: str(1..128)}.
+    Respuesta 200: {access_token, token_type: "bearer", usuario: UsuarioResponse}.
+    Errores: 401 credenciales incorrectas, 422 validacion.
+
+  GET /auth/me
+    Cabecera: Authorization: Bearer <token>.
+    Respuesta 200: UsuarioResponse.
+    Errores: 401.
+
+  GET /dashboard/resumen
+    Respuesta 200: {total_mediciones: int}.
+
+  GET /humedales
+    Respuesta 200: [HumedalResponse].
+    Campos: hum_id, hum_nombre, hum_descripcion, hum_ubicacion, hum_latitud,
+    hum_longitud, hum_activo, hum_creado_at.
+
+  POST /humedales
+    Cuerpo HumedalCreate: hum_nombre (1..150), hum_descripcion,
+    hum_ubicacion (<=250), hum_latitud (-90..90), hum_longitud (-180..180),
+    hum_activo (default true).
+    Respuesta 201: HumedalResponse.
+    Errores: 403, 409.
+
+  PATCH /humedales/{hum_id}
+    Path: hum_id.
+    Cuerpo HumedalUpdate: mismos campos opcionales.
+    Respuesta 200: HumedalResponse.
+    Errores: 403, 404, 409.
+
+  GET /contenedores
+    Query: hum_id opcional.
+    Respuesta 200: [ContenedorResponse].
+    Campos: con_id, con_hum_id, con_codigo, con_nombre, con_descripcion,
+    con_orden, con_activo, con_creado_at.
+
+  POST /contenedores
+    Cuerpo ContenedorCreate: con_hum_id, con_codigo (1..50),
+    con_nombre (1..150), con_descripcion, con_orden (>0), con_activo.
+    Respuesta 201: ContenedorResponse.
+    Errores: 403, 404 humedal, 409.
+
+  PATCH /contenedores/{con_id}
+    Cuerpo ContenedorUpdate opcional.
+    Respuesta 200: ContenedorResponse.
+    Errores: 403, 404 contenedor/humedal, 409.
+
+  GET /nodos
+    Query: hum_id opcional, con_id opcional.
+    Respuesta 200: [NodoResponse].
+    Campos: nod_id, nod_hum_id, nod_nombre, nod_codigo, nod_ubicacion,
+    nod_activo, nod_creado_at, nod_con_id.
+
+  POST /nodos
+    Cuerpo NodoCreate: nod_hum_id, nod_nombre (1..100), nod_codigo (1..100),
+    nod_ubicacion (<=250), nod_con_id opcional, nod_activo.
+    Respuesta 201: NodoResponse.
+    Errores: 403, 404 humedal/contenedor, 409.
+
+  PATCH /nodos/{nod_id}
+    Cuerpo NodoUpdate opcional.
+    Respuesta 200: NodoResponse.
+    Errores: 403, 404 nodo/humedal/contenedor, 409.
+
+  GET /mediciones
+    Query: limit (1..500, default 50), nod_id opcional.
+    Orden: lec_fecha_hora DESC NULLS LAST.
+    Respuesta 200: [LecturaResponse].
+    Campos: lec_id, lec_nod_id, lec_ph, lec_temperatura, lec_turbidez,
+    lec_tds_ppm, lec_conductividad_us_cm, lec_fecha_hora, lec_recibido_at,
+    lec_id_paquete, lec_payload_original, lec_rssi, lec_secuencia.
+
+  GET /mediciones/graficas
+    Query: nod_id opcional, limit (1..1000, default 100).
+    Orden: DESC NULLS LAST y luego reverse() para devolver ascendente.
+    Respuesta 200: [LecturaResponse].
+
+  GET /mediciones/detalle
+    Query: limit (1..500, default 100), par_id opcional, nod_id opcional.
+    Hace JOIN con parametro; si se filtra por nodo, JOIN con lectura.
+    Orden: det_creado_at DESC NULLS LAST.
+    Respuesta 200: [DetalleLecturaResponse] enriquecido con parametro_nombre y
+    parametro_codigo.
+    Campos: det_id, det_lec_id, det_par_id, det_valor_num, det_valor_texto,
+    det_valor_booleano, det_unidad, det_estado, det_creado_at, nombres.
+
+  POST /lecturas/ingesta
+    Cuerpo IngestaRequest:
+      nodo_codigo: str (min 1)
+      lecturas: dict[str, float] (min 1)
+      fecha_hora: datetime opcional
+    Respuesta 201: IngestaResponse:
+      {lectura_id, nodo_id, nodo_codigo, detalles_insertados,
+       alertas_generadas, parametros_ignorados, alertas}
+    Errores: 404 nodo no encontrado, 422 lectura invalida.
+
+  GET /parametros
+    Solo parametros con par_activo = True.
+    Respuesta 200: [ParametroResponse].
+    Campos: par_id, par_codigo, par_nombre, par_descripcion, par_tipo_valor,
+    par_unidad_ref, par_origen, par_minimo, par_maximo, par_activo.
+
+  PATCH /parametros/{par_id}
+    Cuerpo ParametroUpdate: par_minimo, par_maximo, par_unidad_ref (<=30).
+    Respuesta 200: ParametroResponse.
+    Errores: 403, 404, 409.
+
+  GET /alertas
+    Query: estado opcional (pendiente, atendida, etc.).
+    Orden: ale_generada_at DESC NULLS LAST.
+    Respuesta 200: [AlertaResponse].
+    Campos: ale_id, ale_nod_id, ale_lectura_id, ale_tipo, ale_severidad,
+    ale_titulo, ale_descripcion, ale_generada_at, ale_atendida_at, ale_estado.
+
+  PATCH /alertas/{ale_id}/atender
+    Path: ale_id.
+    Sin cuerpo.
+    Cambia ale_estado a "atendida" y ale_atendida_at a now(UTC).
+    Respuesta 200: AlertaResponse.
+    Errores: 404 alerta no encontrada.
+
+  GET /sensores
+    Query: nod_id opcional.
+    Orden: sen_id ASC.
+    Respuesta 200: [SensorResponse].
+    Campos: sen_id, sen_nod_id, sen_tipo, sen_modelo, sen_unidad,
+    sen_fecha_instalacion, sen_activo, sen_fabricante, sen_numero_serie,
+    sen_configuracion.
+
+  POST /sensores
+    Cuerpo SensorCreate: sen_nod_id, sen_tipo (1..40), sen_modelo (<=100),
+    sen_unidad (<=30), sen_fecha_instalacion, sen_activo, sen_fabricante
+    (<=100), sen_numero_serie (<=120), sen_configuracion (dict).
+    Respuesta 201: SensorResponse.
+    Errores: 403, 404 nodo, 409.
+
+  PATCH /sensores/{sen_id}
+    Cuerpo SensorUpdate opcional.
+    Respuesta 200: SensorResponse.
+    Errores: 403, 404 sensor/nodo, 409.
+
+  GET /sensores/{sen_id}/parametros
+    Verifica que el sensor exista.
+    Orden: senpar_id ASC.
+    Respuesta 200: [SensorParametroResponse].
+    Campos: senpar_id, senpar_sen_id, senpar_par_id, senpar_unidad,
+    senpar_resolucion, senpar_minimo, senpar_maximo, senpar_config,
+    senpar_activo.
+
+  POST /sensores/{sen_id}/parametros
+    Cuerpo SensorParametroCreate: senpar_par_id, senpar_unidad (1..30),
+    senpar_resolucion (>0), senpar_minimo, senpar_maximo,
+    senpar_config (dict), senpar_activo.
+    Respuesta 201: SensorParametroResponse.
+    Errores: 403, 404 sensor/parametro, 409 unique.
+
+  PATCH /sensores/{sen_id}/parametros/{senpar_id}
+    Cuerpo SensorParametroUpdate opcional.
+    Valida que el vinculo pertenezca al sensor; si no, 404.
+    Respuesta 200: SensorParametroResponse.
+    Errores: 403, 404, 409.
+
+  GET /roles
+    Rol: Admin.
+    Respuesta 200: [RolResponse] ordenado por rol_id.
+    Campos: rol_id, rol_nombre, rol_descripcion, rol_activo.
+
+  GET /usuarios
+    Rol: Admin.
+    Respuesta 200: [UsuarioResponse] ordenado por usr_id.
+    Campos: usr_id, usr_rol_id, usr_nombre, usr_apellido, usr_correo,
+    usr_activo, usr_creado_at, rol_nombre.
+
+  POST /usuarios
+    Rol: Admin.
+    Cuerpo UsuarioCreate: usr_rol_id, usr_nombre (1..100), usr_apellido
+    (<=150), usr_correo (3..254), usr_password (8..128), usr_activo.
+    Normaliza correo a minusculas y valida duplicado (409).
+    Hashea la contrasena con bcrypt.
+    Respuesta 201: UsuarioResponse.
+    Errores: 403, 404 rol, 409.
+
+  PATCH /usuarios/{usr_id}
+    Rol: Admin.
+    Cuerpo UsuarioUpdate: usr_rol_id, usr_nombre, usr_apellido,
+    usr_password, usr_activo (todos opcionales).
+    Si viene usr_password, se hashea y actualiza.
+    Respuesta 200: UsuarioResponse.
+    Errores: 403, 404 usuario/rol, 409.
+
+  GET /ml/modelos
+    Sin guard.
+    Orden: mod_entrenado_at DESC NULLS LAST, mod_id DESC.
+    Respuesta 200: [ModeloMLResponse].
+    Campos: mod_id, mod_nombre, mod_version, mod_descripcion, mod_algoritmo,
+    mod_ruta_archivo, mod_entrenado_at, mod_activo, mod_creado_at.
+
+  POST /ml/entrenar
+    Rol: Admin/Inv.
+    Cuerpo EntrenarMLRequest:
+      nod_id: int
+      parametros: [str] opcional
+      horizonte: int (1..48, default 12)
+    Respuesta 201: EntrenarMLResponse:
+      {nodo_id, nodo_codigo, modelos_entrenados, predicciones_generadas,
+       alertas_generadas, resultados: [EntrenamientoResultado]}
+    Errores: 403, 404 nodo no existe, 422 validacion.
+    Nota: el frontend envia horizonte=12 y no envia parametros, por lo que se
+    entrenan los cinco por defecto.
+
+  GET /ml/predicciones
+    Query: nod_id opcional, parametro opcional (se normaliza a upper),
+    limit (1..500, default 100).
+    Orden: pre_fecha_objetivo ASC NULLS LAST.
+    Respuesta 200: [PrediccionLecturaResponse].
+    Campos: pre_id, pre_nod_id, pre_mod_id, pre_lectura_ref_id,
+    pre_parametro, pre_valor_predicho, pre_unidad, pre_fecha_objetivo,
+    pre_generado_at, pre_confianza.
+
+  Documentacion interactiva:
+    Swagger UI: /docs
+    ReDoc: /redoc (comportamiento por defecto de FastAPI)
+    OpenAPI JSON: /api/v1/openapi.json
+
+6.9 Integracion con hardware: contrato JSON de ingesta
+
+  Endpoint:
+    POST http://localhost:8000/api/v1/lecturas/ingesta
+    Content-Type: application/json
+    No requiere token en la implementacion actual.
+
+  Contrato de solicitud (IngestaRequest):
+
+    {
+      "nodo_codigo": "NODO-DEMO-01",
+      "lecturas": {
+        "PH": 7.2,
+        "TEMPERATURA": 25.5,
+        "TURBIDEZ": 8.4,
+        "TDS": 310,
+        "CONDUCTIVIDAD": 520
+      },
+      "fecha_hora": "2026-12-02T10:30:00Z"
+    }
+
+  Reglas:
+    - nodo_codigo: obligatorio, minimo 1 caracter. Se compara con trim y sin
+      distinguir mayusculas.
+    - lecturas: objeto obligatorio con al menos una entrada. Valores numericos
+      o convertibles a float. Las claves se normalizan (trim, upper, espacios
+      y guiones a guion bajo).
+    - fecha_hora: opcional. Si se omite, el backend usa la hora actual UTC.
+      Se recomienda enviar ISO 8601 con zona horaria.
+    - Codigos principales y columnas anchas:
+        PH -> lec_ph
+        TEMPERATURA -> lec_temperatura
+        TURBIDEZ -> lec_turbidez
+        TDS -> lec_tds_ppm
+        CONDUCTIVIDAD -> lec_conductividad_us_cm
+    - Alias aceptados:
+        PH_AGUA, TEMPERATURA_C, TEMPERATURA_AGUA, TURBIDEZ_NTU, TDS_PPM,
+        CONDUCTIVIDAD_US_CM, CONDUCTIVIDAD_ELECTRICA.
+    - Codigos adicionales del catalogo (O2_PORCENTAJE, O2_PPM, SALINIDAD,
+      RESISTIVIDAD, POTENCIAL_MV) se guardan solo en detalle_lectura.
+    - Codigos desconocidos se devuelven en parametros_ignorados y no se
+      almacenan.
+    - Si ningun codigo existe en el catalogo, la API responde 422.
+    - Si el nodo no existe, la API responde 404.
+
+  Respuesta exitosa (HTTP 201):
+
+    {
+      "lectura_id": 123,
+      "nodo_id": 1,
+      "nodo_codigo": "NODO-DEMO-01",
+      "detalles_insertados": 5,
+      "alertas_generadas": 0,
+      "parametros_ignorados": [],
+      "alertas": []
+    }
+
+  Ejemplo de alerta generada:
+    Si PH=5.0 y el rango global es 6.5..8.5, el exceso es
+    (6.5-5.0)/6.5 = 0.2307 (23.07%), por lo que la severidad es "critica" y se
+    crea una alerta con ale_tipo="fuera_de_rango". La respuesta incluye
+    alertas_generadas=1 y la descripcion en alertas[0].
+
+  Ejemplo con curl:
+
+    curl -X POST "http://localhost:8000/api/v1/lecturas/ingesta" ^
+      -H "Content-Type: application/json" ^
+      -d "{\"nodo_codigo\":\"NODO-DEMO-01\",\"lecturas\":{\"PH\":7.2,\"TEMPERATURA\":25.5},\"fecha_hora\":\"2026-12-02T10:30:00Z\"}"
+
+  Ejemplo con PowerShell:
+
+    $body = @{
+      nodo_codigo = "NODO-DEMO-01"
+      lecturas = @{ PH = 7.2; TEMPERATURA = 25.5; TURBIDEZ = 8.4; TDS = 310; CONDUCTIVIDAD = 520 }
+      fecha_hora = "2026-12-02T10:30:00Z"
+    } | ConvertTo-Json -Depth 5
+
+    Invoke-RestMethod -Method Post `
+      -Uri "http://localhost:8000/api/v1/lecturas/ingesta" `
+      -ContentType "application/json" `
+      -Body $body
+
+6.10 Simulador IoT (scripts/simulador_iot.py)
+
+  Proposito:
+    Generar lecturas realistas cada 5 segundos y enviarlas por HTTP o
+    insertarlas directamente en PostgreSQL usando registrar_ingesta.
+
+  Estructura de demostracion que crea si no existe:
+    Humedal    "Humedal Demostracion ITVH"
+    Ubicacion  "ITVH - Laboratorio Ambiental"
+    Lat/Lon    19.4326 / -99.1332
+    Contenedor "CONT-DEMO-01" / "Estanque de Prueba"
+    Nodo       "NODO-DEMO-01" / "Nodo de Monitoreo Demostracion"
+
+  Comportamiento de aseguramiento:
+    - Inserta humedal, contenedor y nodo si faltan.
+    - Para los parametros existentes, si par_minimo o par_maximo son NULL,
+      asigna los valores del diccionario PARAMETROS.
+    - No crea filas nuevas en parametro; si el codigo no existe, lo omite.
+
+  Parametros simulados y especificaciones:
+    PH            base 7.2   amplitud 0.35  ruido 0.07  rango 6.5..8.5
+    TEMPERATURA   base 25.5  amplitud 1.4   ruido 0.25  rango 18..30
+    TURBIDEZ      base 10.0  amplitud 2.5   ruido 0.7   rango 0..25
+    TDS           base 310   amplitud 35    ruido 5      rango 100..500
+    CONDUCTIVIDAD base 520   amplitud 55    ruido 8      rango 150..900
+
+  Generacion:
+    Onda sinusoidal con periodo por parametro, fase aleatoria, ruido gaussiano
+    y 3% de probabilidad de picos de 1.5 a 2.5 veces la amplitud.
+
+  Opciones de linea de comandos:
+    --interval <segundos>   Intervalo entre lecturas. Default 5.
+    --api-url <url>         URL base de la API. Default env INGESTA_API_URL o
+                            http://localhost:8000/api/v1.
+    --direct                Inserta directamente en PostgreSQL usando
+                            registrar_ingesta, sin HTTP.
+    --once                  Genera una sola lectura y termina.
+    --sin-seed              No crea la estructura de demostracion; usa
+                            NODO-DEMO-01 como codigo.
+
+  Ejemplos:
+
+    cd backend
+    python scripts/simulador_iot.py
+    python scripts/simulador_iot.py --once
+    python scripts/simulador_iot.py --interval 5
+    python scripts/simulador_iot.py --direct
+    python scripts/simulador_iot.py --api-url http://localhost:8000/api/v1
+    python scripts/simulador_iot.py --sin-seed
+
+  Salida por consola:
+    [hh:mm:ss] {lecturas} -> lectura #N | detalles=X | alertas=Y
+
+  Manejo de errores:
+    - HTTPError: imprime codigo y cuerpo de respuesta.
+    - URLError: sugiere iniciar FastAPI o usar --direct.
+    - Otras excepciones: imprime el error y continua.
+    - Ctrl+C detiene el simulador.
+
+6.11 Consideraciones de seguridad observadas en el codigo
+
+  - CORS limitado a http://localhost:5173 (hardcodeado).
+  - SECRET_KEY por defecto de desarrollo si no se define en .env.
+  - La mayoria de endpoints GET no declaran get_current_user: son accesibles
+    sin token si se conoce la URL. El frontend los protege con ProtectedRoute,
+    pero no son seguros a nivel de API.
+  - POST /lecturas/ingesta no exige autenticacion. Cualquier cliente que
+    alcance la API puede insertar lecturas si conoce un nodo_codigo.
+  - PATCH /alertas/{ale_id}/atender no exige rol ni autenticacion.
+  - Los endpoints de escritura administrativa si usan require_roles.
+  - No hay rate limiting, bloqueo por intentos fallidos, refresh token ni
+    revocacion explicita de tokens.
+  - El login devuelve el mismo mensaje para correo inexistente y contrasena
+    incorrecta, lo que evita enumeracion de usuarios.
+  - Las contrasenas se almacenan con bcrypt; nunca en texto plano.
+  - Para una evaluacion academica o despliegue real, se recomienda agregar
+    autenticacion a todos los endpoints, autenticacion de dispositivos para
+    ingesta, y configuracion CORS/secretos por entorno.
+
+
+================================================================================
+7. DOCUMENTACION TECNICA DEL FRONTEND
+================================================================================
+
+7.1 ARQUITECTURA DE LA SPA
+
+  - React 19 con TypeScript y Vite.
+  - Enrutamiento declarativo con react-router-dom 7 (BrowserRouter, Routes,
+    Route, Navigate, Outlet).
+  - Estado de servidor con TanStack Query 5.
+  - Estado de sesion y tema con React Context.
+  - Estilos con Tailwind CSS 4 y variables CSS propias.
+  - Visualizaciones con Apache ECharts 6 mediante echarts-for-react.
+  - Iconografia con lucide-react.
+  - Utilidades de clases con clsx y tailwind-merge (disponibles en
+    dependencias).
+
+7.2 ARRANQUE Y PROVIDERS (main.tsx)
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </ThemeProvider>
+    </StrictMode>
+  )
+
+  QueryClient:
+    defaultOptions.queries.refetchOnWindowFocus = false
+    defaultOptions.queries.retry = 1
+
+  Esto significa que las consultas no se reejecutan al recuperar foco de la
+  ventana y que un fallo se reintenta una vez. El polling se define por query
+  con refetchInterval.
+
+7.3 RUTAS Y GUARDS (App.tsx)
+
+  PublicOnlyRoute:
+    - Mientras loading=true muestra "Verificando sesion...".
+    - Si isAuthenticated=true redirige a "/".
+    - Si no, permite /login.
+
+  ProtectedRoute:
+    - Mientras loading=true muestra "Verificando sesion...".
+    - Si isAuthenticated=false redirige a /login.
+    - Si autenticado, renderiza MainLayout con Outlet.
+
+  Rutas protegidas:
+    /                  Dashboard
+    /historial         HistorialPage
+    /predictivo        PredictivoPage
+    /alertas           AlertasPage
+    /estructura        HumedalesNodosPage
+    /configuracion     ConfiguracionPage
+
+  Ruta comodin "*" redirige a "/".
+
+  Nota:
+    El control de roles NO se hace a nivel de ruta. Un Tecnico puede navegar a
+    /configuracion y /estructura; la interfaz oculta o deshabilita acciones de
+    escritura segun hasRole. El backend aplica el control real en los endpoints
+    administrativos.
+
+7.4 GESTION DE SESION (AuthContext.tsx)
+
+  Claves de localStorage:
+    humedales_token
+    humedales_user
+
+  Estado inicial:
+    token = localStorage.getItem(AUTH_TOKEN_KEY)
+    user = parse(localStorage.getItem(AUTH_USER_KEY))
+    loading = Boolean(token)
+
+  Efecto al montar o cambiar token:
+    - Si no hay token, no hace nada.
+    - Si hay token, llama fetchMe().
+    - Si responde, actualiza user y localStorage.
+    - Si falla, elimina token y usuario, y deja la sesion nula.
+    - En finally, loading=false.
+
+  login(correo, password):
+    - Llama a loginRequest (POST /auth/login).
+    - Guarda access_token y usuario en localStorage.
+    - Actualiza token y user en memoria.
+    - No navega; la navegacion la hace LoginPage.
+
+  logout():
+    - Elimina ambas claves de localStorage.
+    - Limpia token, user y loading.
+
+  isAuthenticated:
+    Boolean(token && user). Un token con usuario ausente no se considera
+    autenticado.
+
+  hasRole(...roles):
+    Compara user.rol_nombre contra la lista de roles.
+
+  No hay renovacion automatica de token. Al expirar, las peticiones fallan con
+  401 y el usuario debe volver a iniciar sesion.
+
+7.5 CLIENTE API (services/api.ts)
+
+  Base:
+    const API_BASE_URL =
+      import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+
+  apiFetch<T>(path, options):
+    - Crea Headers a partir de options.headers.
+    - Si hay body y no existe Content-Type, lo establece como application/json.
+    - Lee el token de localStorage y agrega Authorization: Bearer <token>.
+    - Ejecuta fetch(`${API_BASE_URL}${path}`, { ...options, headers }).
+    - Si !response.ok, lanza Error con parseError(response).
+    - Si status 204, devuelve undefined.
+    - En otro caso, devuelve response.json().
+
+  parseError:
+    - Intenta leer JSON.
+    - Si data.detail es string, lo devuelve.
+    - Si data.detail es array, concatena item.msg.
+    - Si falla, devuelve "Error <status> al comunicarse con la API".
+
+  Funciones exportadas y endpoint asociado:
+
+    Autenticacion
+      login(correo, password)            POST /auth/login
+      fetchMe()                          GET  /auth/me
+
+    Consultas
+      fetchHealth()                      GET  /health
+      fetchDashboardResumen()            GET  /dashboard/resumen
+      fetchHumedales()                   GET  /humedales
+      fetchContenedores(humId?)          GET  /contenedores[?hum_id=]
+      fetchNodos(humId?, conId?)         GET  /nodos[?hum_id=&con_id=]
+      fetchMediciones(limit, nodId?)     GET  /mediciones?limit=&nod_id=
+      fetchMedicionesGraficas(nodId?,limit) GET /mediciones/graficas?...
+      fetchParametros()                  GET  /parametros
+      fetchMedicionesDetalle(limit,par,nod) GET /mediciones/detalle?...
+      fetchAlertas(estado?)              GET  /alertas[?estado=]
+      atenderAlerta(aleId)               PATCH /alertas/{id}/atender
+
+    Humedales
+      createHumedal(payload)             POST /humedales
+      updateHumedal(humId, payload)      PATCH /humedales/{id}
+
+    Contenedores
+      createContenedor(payload)          POST /contenedores
+      updateContenedor(conId, payload)   PATCH /contenedores/{id}
+
+    Nodos
+      createNodo(payload)                POST /nodos
+      updateNodo(nodId, payload)         PATCH /nodos/{id}
+
+    Sensores
+      fetchSensores(nodId?)              GET  /sensores[?nod_id=]
+      createSensor(payload)              POST /sensores
+      updateSensor(senId, payload)       PATCH /sensores/{id}
+      fetchSensorParametros(senId)       GET  /sensores/{id}/parametros
+      createSensorParametro(senId,payload) POST /sensores/{id}/parametros
+      updateSensorParametro(senId,senparId,payload)
+                                         PATCH /sensores/{id}/parametros/{sid}
+
+    Parametros
+      updateParametro(parId, payload)    PATCH /parametros/{id}
+
+    Usuarios y roles
+      fetchRoles()                       GET  /roles
+      fetchUsuarios()                    GET  /usuarios
+      createUsuario(payload)             POST /usuarios
+      updateUsuario(usrId, payload)      PATCH /usuarios/{id}
+
+    Machine Learning
+      fetchModelosML()                   GET  /ml/modelos
+      entrenarML(payload)                POST /ml/entrenar
+      fetchPrediccionesML(nodId?,param,limit) GET /ml/predicciones?...
+
+7.6 GESTION DE ESTADO CON TANSTACK QUERY (POLLING)
+
+  Las paginas usan useQuery con queryKey y queryFn. El polling se configura
+  con refetchInterval. Cuando se ejecuta una mutacion (crear, editar, entrenar,
+  atender), se usa useQueryClient().invalidateQueries(...) para refrescar las
+  consultas afectadas.
+
+  Intervalos observados en el codigo:
+
+    Consulta                                  Intervalo
+    ----------------------------------------  ----------
+    Dashboard: health, humedales, contenedores, nodos, resumen   10 s
+    WaterQualityDashboard: mediciones         10 s
+    WaterQualityDashboard: parametros         30 s
+    Historial: parametros                     10 s
+    Historial: mediciones/detalle             10 s
+    Predictivo: modelos                       30 s
+    Predictivo: predicciones                  30 s
+    Predictivo: historial de graficas         15 s
+    Predictivo: nodos y parametros            sin polling (una vez)
+    Alertas: alertas                          10 s
+    Estructura: humedales, contenedores, nodos, sensores   15 s
+    Estructura: parametros                    30 s
+    Estructura: vinculos sensor-parametro     15 s
+    Configuracion: parametros                 15 s
+    Configuracion: usuarios                   15 s
+    Configuracion: roles                      sin polling
+
+  No se usa WebSocket ni Server-Sent Events. La actualizacion es por polling
+  HTTP.
+
+7.7 CONFIGURACION DE VISUALIZACIONES CON APACHE ECHARTS
+
+  Todas las graficas usan ReactECharts de echarts-for-react con
+  backgroundColor transparente y opciones construidas en cada componente.
+
+  Paleta (utils/chartTheme.ts):
+    getChartPalette(isDark) devuelve:
+      axis, splitLine, faint, tooltipBackground, tooltipBorder, tooltipText,
+      label, track.
+    STATE_COLORS: optimal (#10b981), warning (#f59e0b), danger (#ef4444),
+    neutral (#64748b).
+    PARAM_COLORS: ph, temperatura, turbidez, tds, conductividad.
+
+  WaterGauge (components/WaterGauge.tsx):
+    - series[0].type = "gauge".
+    - min/max, startAngle 215, endAngle -35, radius 92%, center 50%/60%.
+    - axisLine con tres tramos: track antes del optimo, verde en el optimo,
+      track despues.
+    - progress, pointer y anchor con color segun estado.
+    - detail con valor formateado a "decimals".
+    - data = [{ value: valor o min }].
+    - Si no hay valor, no renderiza ECharts y muestra "Sin lecturas
+      recientes".
+    - La franja optima se calcula con (optimalMin-min)/span y
+      (optimalMax-min)/span.
+
+  QualityTrendChart:
+    - xAxis type "time"; yAxis value con nombre de unidad.
+    - dataZoom tipo "inside".
+    - series line smooth con areaStyle degradado.
+    - markLine con data [{yAxis: minimo}, {yAxis: maximo}] y etiquetas
+      "Min"/"Max".
+    - tooltip trigger "axis" con fecha, valor, unidad y rango.
+    - Los limites se toman del parametro por par_codigo; si no existen, usa
+      defaultMin/defaultMax de TREND_PARAMS.
+
+  QualityComparisonChart:
+    - xAxis category con etiquetas de fecha.
+    - Dos yAxis: NTU (turbidez) y ppm (TDS).
+    - series bar para turbidez (yAxisIndex 0) y TDS (yAxisIndex 1).
+    - Toma los ultimos 8 registros con turbidez o TDS, ordenados por fecha.
+
+  PredictivoPage:
+    - chartOption con legend Historico/Proyeccion.
+    - Dos series line: historico (solida, color del parametro) y proyeccion
+      (punteada ambar).
+    - markLine en la serie historica para minimo y maximo.
+    - Tooltip personalizado con HTML y formato de fecha espanol.
+    - La proyeccion se une al ultimo punto historico si existe historial.
+
+  Tema:
+    ThemeContext aplica "dark"/"light" al html. getChartPalette se recalcula
+    con isDark y se usa al construir las opciones. Los componentes usan
+    notMerge para evitar residuos de series anteriores.
+
+7.8 COMPONENTES Y PAGINAS: DETALLE FUNCIONAL
+
+  Dashboard.tsx:
+    Consultas: health, humedales, contenedores, nodos, dashboard-resumen.
+    loading = alguna query isLoading.
+    isFetching = alguna query isFetching.
+    firstError = primer error.
+    loadData invalida todas las queries.
+    Renderiza header, insignia de salud, banner de error, cuatro tarjetas,
+    WaterQualityDashboard y listado de humedales.
+
+  WaterQualityDashboard.tsx:
+    Consulta mediciones/graficas con limit 150 y parametros.
+    ultimoValor recorre las lecturas de atras hacia adelante para el primer
+    valor finito de la clave.
+    Renderiza:
+      - Gauge pH (0..14, optimo 6.5..8.5, 2 decimales).
+      - Gauge temperatura (0..45, optimo 18..30, 1 decimal).
+      - Gauge conductividad o TDS.
+      - QualityTrendChart con las lecturas y parametros.
+      - QualityComparisonChart con las lecturas.
+
+  HistorialPage.tsx:
+    selectedParId, searchTerm, limit.
+    parametrosQuery y detallesQuery.
+    filteredDetalles aplica searchTerm sobre nombre, codigo y valor.
+    exportarCsv:
+      - Si no hay filas, retorna.
+      - escapeCell escapa comas, comillas, punto y coma y saltos de linea.
+      - headers: ID Detalle, Parametro, Codigo, Valor, Unidad, Estado,
+        Fecha / Hora.
+      - Genera CSV con CRLF y BOM \uFEFF.
+      - Blob text/csv;charset=utf-8.
+      - Descarga reporte_mediciones_YYYY-MM-DD.csv.
+    La tabla muestra estado con color: valido/ok/normal en verde; otros en
+    ambar.
+
+  PredictivoPage.tsx:
+    Estado: nodoId, parametro (default PH).
+    nodoSeleccionado = nodoId o el primer nodo.
+    Consultas: nodos, parametros, ml-modelos (30 s), ml-predicciones (30 s),
+    mediciones-graficas con limit 200 (15 s).
+    entrenarMutation envia { nod_id, horizonte: 12 }.
+    onSuccess invalida ml-modelos, ml-predicciones y alertas.
+    canTrain = hasRole("Administrador", "Investigador").
+    config = PARAM_CONFIG[parametro], con key, label, unit y color.
+    minimo/maximo desde parametroInfo.
+    puntosHistoricos desde historial usando config.key.
+    futuros desde predicciones.
+    puntosProyeccion = ultimo historico + futuros (o solo futuros si no hay
+    historico).
+    confianzaPromedio y fueraDeRango.
+    thresholdData para markLine.
+    chartOption con time axis, tooltip HTML, series Historico/Proyeccion.
+    Renderiza panel de resultado, tarjetas, grafica, tabla de modelos y tabla
+    de predicciones.
+
+  AlertasPage.tsx:
+    filtroEstado ("" | "pendiente" | "atendida").
+    alertasQuery con refetchInterval 10 s.
+    handleAtender llama atenderAlerta y luego refetch.
+    getSeveridadBadge agrupa severidades.
+    Muestra tarjetas con titulo, severidad, estado, descripcion, fechas y
+    boton o insignia de atendida.
+
+  HumedalesNodosPage.tsx:
+    canWrite = hasRole("Administrador", "Investigador").
+    Consultas con polling 15 s (parametros 30 s).
+    ModalState union: humedal, contenedor, nodo, sensor, sensor-params.
+    HumedalModal: nombre, descripcion, ubicacion, latitud, longitud, activo.
+    ContenedorModal: humedal, codigo, orden, nombre, descripcion, activo.
+    NodoModal: humedal, contenedor filtrado, nombre, codigo, ubicacion,
+      activo.
+    SensorModal: nodo, tipo, modelo, unidad, fabricante, numero de serie,
+      fecha de instalacion, activo.
+    SensorParametrosModal:
+      - Consulta vinculos del sensor.
+      - disponibles = parametros no vinculados.
+      - Seleccionar parametro precarga unidad, minimo y maximo globales.
+      - Crear vinculo con createSensorParametro.
+      - Cada SensorParametroRow permite editar unidad, resolucion, minimo,
+        maximo y activo, y guardar con updateSensorParametro.
+    Todas las mutaciones invalidan queries y cierran el modal.
+
+  ConfiguracionPage.tsx:
+    isAdmin = hasRole("Administrador").
+    canEditParams = hasRole("Administrador", "Investigador").
+    Consultas: parametros (15 s), roles (solo admin), usuarios (solo admin,
+    15 s).
+    ParametroRow edita unidad/minimo/maximo y guarda con updateParametro.
+    UsuarioRow edita rol y activo, guarda con updateUsuario.
+    NuevoUsuarioForm crea usuario con nombre, apellido, correo, password y rol.
+    La seccion de usuarios solo se renderiza si isAdmin.
+
+7.9 TEMA CLARO/OSCURO
+
+  ThemeContext:
+    - Lee humedales_theme de localStorage; default "dark".
+    - applyTheme alterna clases "light"/"dark" en document.documentElement y
+      ajusta colorScheme.
+    - toggleTheme alterna y persiste.
+  index.css:
+    - @theme define variables base, surface, line, slate y cyan.
+    - html.light redefine variables para fondo claro y blancos invertidos.
+    - Los componentes usan utilidades Tailwind que respetan estas variables
+      (bg-surface, border-line, text-white, etc.).
+  ThemeToggle:
+    - Variante compacta para cabecera movil.
+    - Variante completa para sidebar.
+
+7.10 COMPILACION Y TIPADO
+
+  npm run build ejecuta:
+    tsc -b && vite build
+  El tipado estricto se configura en tsconfig.app.json. oxlint se ejecuta con
+  npm run lint y su configuracion esta en .oxlintrc.json.
+
+
+================================================================================
+8. OPERACION, DIAGNOSTICO Y MANTENIMIENTO
+================================================================================
+
+8.1 SECUENCIA DE ARRANQUE RECOMENDADA
+
+  1. Iniciar PostgreSQL y confirmar la base humedales_db.
+  2. Activar el entorno virtual del backend.
+  3. Verificar backend/.env.
+  4. Ejecutar python scripts/seed_auth.py si es una instalacion nueva.
+  5. Iniciar uvicorn.
+  6. Verificar /api/v1/health.
+  7. Iniciar el simulador o conectar hardware.
+  8. Iniciar el frontend con npm run dev.
+  9. Iniciar sesion con admin@itvh.edu.mx / Admin1234!.
+  10. Revisar Dashboard, Historial y Alertas.
+
+8.2 DIAGNOSTICO RAPIDO
+
+  API no responde:
+    - Verifique que uvicorn este corriendo en el puerto 8000.
+    - Abra /api/v1/health.
+    - Revise la consola de uvicorn para errores de importacion o de conexion.
+
+  Base de datos desconectada:
+    - Revise database_status en /health.
+    - Confirme host, puerto, usuario, contrasena y nombre de la base.
+    - Verifique que PostgreSQL acepte conexiones desde localhost.
+
+  Error 401 en el frontend:
+    - Token expirado o invalido.
+    - Cierre sesion y vuelva a entrar.
+    - Confirme que SECRET_KEY no cambio entre reinicios.
+
+  Error 403:
+    - El rol del usuario no tiene permiso para la operacion.
+    - Use Administrador o Investigador segun corresponda.
+
+  Error 409:
+    - Conflicto de unicidad: correo duplicado, vinculo sensor-parametro
+      duplicado, conexion de contenedor duplicada o version de modelo
+      duplicada.
+    - Revise los datos antes de reintentar.
+
+  Error 422:
+    - Datos fuera de los limites de validacion Pydantic.
+    - En ingesta, valor no numerico o sin lecturas validas.
+
+  Ingesta 404:
+    - nodo_codigo no existe.
+    - Cree el nodo o corrija el codigo.
+
+  No se generan modelos:
+    - Menos de 2 lecturas historicas por parametro.
+    - Parametro inactivo.
+    - Problema de escritura en backend/ml_models.
+    - Revise resultados por parametro en la respuesta de /ml/entrenar.
+
+  Frontend sin datos:
+    - Revise la consola del navegador y la pestana Network.
+    - Confirme VITE_API_URL.
+    - Confirme CORS para el origen del frontend.
+
+8.3 MANTENIMIENTO DE MODELOS
+
+  - Los artefactos se guardan en backend/ml_models con nombre
+    pred_<NODO>_<PARAMETRO>.joblib.
+  - Al reentrenar, se sobrescribe el mismo archivo y se actualiza la fila de
+    modelo_ml con el mismo mod_nombre.
+  - Las predicciones anteriores del nodo/parametro se eliminan y se insertan
+    las nuevas.
+  - Las alertas preventivas pendientes del mismo nodo/parametro se eliminan
+    antes de crear la nueva, para evitar duplicados.
+  - Si se elimina un artefacto .joblib, las predicciones ya persistidas siguen
+    en la base, pero no se puede reutilizar el modelo hasta reentrenar. La API
+    actual no carga los .joblib para predecir; solo entrena y persiste.
+  - Respaldar ml_models es opcional si se conserva el historico de lectura,
+    porque los modelos pueden regenerarse.
+
+8.4 MANTENIMIENTO DE LA BASE DE DATOS
+
+  - Las tablas no tienen borrado en cascada declarado en el ORM; las
+    eliminaciones fisicas pueden fallar por FKs. La aplicacion usa
+    desactivacion logica (campos _activo) en lugar de DELETE.
+  - No hay tareas programadas de limpieza, archivado o agregacion.
+  - Si el volumen de lectura/detalle_lectura crece, considere indices
+    adicionales sobre lec_nod_id + lec_fecha_hora y det_par_id +
+    det_creado_at, y particionamiento por fecha.
+  - Las columnas JSONB (lec_payload_original, sen_configuracion,
+    senpar_config) pueden indexarse con GIN si se consultan por contenido.
+
+8.5 LIMITACIONES CONOCIDAS
+
+  - No hay migraciones Alembic versionadas.
+  - No hay script de seed del catalogo de parametros.
+  - No hay creacion automatica del esquema al iniciar la API.
+  - Varios endpoints de lectura e ingesta no tienen autenticacion.
+  - El frontend no expone todas las capacidades del backend: por ejemplo,
+    Historial no tiene selector de nodo; Configuracion no edita contrasenas ni
+    elimina usuarios; no hay pantalla para conexion_contenedor ni
+    dispositivo_usuario.
+  - El entrenamiento desde la interfaz siempre usa horizonte 12 y los cinco
+    parametros por defecto.
+  - El simulador no envia token de autenticacion (coherente con el endpoint
+    abierto).
+  - CORS esta limitado a localhost:5173 y hardcodeado.
+  - El idioma del codigo y de la interfaz es espanol; algunos textos de base
+    de datos pueden aparecer con caracteres mal codificados segun la consola o
+    cliente SQL utilizado.
+  - App.css y WaterQualityChart.tsx son residuos de plantilla/versiones
+    previas y no participan en la interfaz actual.
+
+8.6 LISTA DE VERIFICACION PARA EVALUACION ACADEMICA
+
+  Arquitectura:
+    [ ] SPA React separada de API REST.
+    [ ] API FastAPI con routers modulares.
+    [ ] PostgreSQL con 15 tablas y modelo hibrido relacional + EAV.
+    [ ] Motor ML con Ridge, rezagos, confianza y joblib.
+
+  Seguridad:
+    [ ] Hash bcrypt de contrasenas.
+    [ ] JWT HS256 con expiracion de 120 minutos.
+    [ ] RBAC con tres roles.
+    [ ] Validacion Pydantic de entradas.
+    [ ] Manejo de errores HTTP 401/403/404/409/422.
+    [ ] Pendiente: proteger endpoints de lectura e ingesta.
+
+  Funcionalidad:
+    [ ] Ingesta IoT con evaluacion de umbrales y alertas.
+    [ ] Historial con filtros, busqueda y CSV.
+    [ ] Dashboard con gauges, tendencia y comparativa.
+    [ ] Prediccion con confianza y alertas preventivas.
+    [ ] Gestion de estructura y umbrales por sensor.
+    [ ] Administracion de usuarios y rangos globales.
+
+  Operacion:
+    [ ] Variables de entorno documentadas.
+    [ ] Comandos de desarrollo y produccion documentados.
+    [ ] Respaldo y restauracion documentados.
+    [ ] Simulador y contrato de hardware documentados.
+    [ ] Limitaciones y recomendaciones documentadas.
+
+
+================================================================================
+9. ANEXOS
+================================================================================
+
+9.1 CREDENCIALES Y DATOS SEMILLA
+
+  Usuario administrador:
+    Correo    : admin@itvh.edu.mx
+    Contrasena: Admin1234!
+
+  Roles:
+    Administrador, Investigador, Tecnico.
+
+  Estructura de demostracion creada por el simulador:
+    Humedal    : Humedal Demostracion ITVH
+    Ubicacion  : ITVH - Laboratorio Ambiental
+    Contenedor : CONT-DEMO-01 / Estanque de Prueba
+    Nodo       : NODO-DEMO-01 / Nodo de Monitoreo Demostracion
+
+  Parametros iniciales observados en la base de datos:
+    PH, TEMPERATURA, TDS, TURBIDEZ, CONDUCTIVIDAD, O2_PORCENTAJE, O2_PPM,
+    SALINIDAD, RESISTIVIDAD, POTENCIAL_MV.
+
+9.2 EJEMPLOS DE RESPUESTA
+
+  GET /api/v1/health
+
+    {
+      "status": "ok",
+      "api_version": "1.0.0",
+      "database_status": "connected"
+    }
+
+  POST /api/v1/auth/login (respuesta)
+
+    {
+      "access_token": "<jwt>",
+      "token_type": "bearer",
+      "usuario": {
+        "usr_id": 1,
+        "usr_rol_id": 1,
+        "usr_nombre": "Administrador",
+        "usr_apellido": "ITVH",
+        "usr_correo": "admin@itvh.edu.mx",
+        "usr_activo": true,
+        "usr_creado_at": "2026-12-02T10:00:00Z",
+        "rol_nombre": "Administrador"
+      }
+    }
+
+  GET /api/v1/ml/modelos (respuesta resumida)
+
+    [
+      {
+        "mod_id": 1,
+        "mod_nombre": "pred_NODO-DEMO-01_PH",
+        "mod_version": "v20261202103000",
+        "mod_descripcion": "Proyeccion de Potencial de hidrogeno para el nodo NODO-DEMO-01. Entrenado con 24 lecturas historicas, R2=0.912.",
+        "mod_algoritmo": "Ridge (regresion con rezagos temporales)",
+        "mod_ruta_archivo": "ml_models/pred_NODO-DEMO-01_PH.joblib",
+        "mod_entrenado_at": "2026-12-02T10:30:00Z",
+        "mod_activo": true,
+        "mod_creado_at": "2026-12-02T10:30:00Z"
+      }
+    ]
+
+  POST /api/v1/ml/entrenar (respuesta resumida)
+
+    {
+      "nodo_id": 1,
+      "nodo_codigo": "NODO-DEMO-01",
+      "modelos_entrenados": 5,
+      "predicciones_generadas": 60,
+      "alertas_generadas": 0,
+      "resultados": [
+        {
+          "parametro": "PH",
+          "parametro_nombre": "Potencial de hidrogeno",
+          "estado": "entrenado",
+          "mensaje": "Modelo lag con 24 lecturas. R2=0.912, intervalo estimado 300s.",
+          "modelo_id": 1,
+          "modelo_nombre": "pred_NODO-DEMO-01_PH",
+          "modelo_version": "v20261202103000",
+          "algoritmo": "Ridge (regresion con rezagos temporales)",
+          "r2": 0.912,
+          "intervalo_segundos": 300,
+          "predicciones": 12,
+          "alertas": 0,
+          "confianza_promedio": 0.8123
+        }
+      ]
+    }
+
+9.3 GLOSARIO TECNICO
+
+  Alembic
+    Herramienta de migraciones de SQLAlchemy. Declarada pero no configurada con
+    versiones en este repositorio.
+
+  bcrypt
+    Algoritmo de hashing de contrasenas usado por passlib.
+
+  EAV
+    Entity-Attribute-Value. Modelo de tabla generica usado por
+    detalle_lectura.
+
+  joblib
+    Biblioteca de serializacion usada para guardar los modelos .joblib.
+
+  JWT
+    JSON Web Token. Token firmado que transporta sub, iat, exp y rol.
+
+  Polling
+    Consulta periodica HTTP usada por TanStack Query para refrescar datos.
+
+  Ridge
+    Regresion lineal con regularizacion L2 de scikit-learn. En este proyecto
+    se usa con caracteristicas de rezago temporal (lag) o con tendencia
+    temporal cuando la serie es corta.
+
+  RBAC
+    Role-Based Access Control. Control de acceso por roles.
+
+  R2
+    Coeficiente de determinacion del modelo. Se usa como componente de la
+    confianza.
+
+  Uvicorn
+    Servidor ASGI usado para ejecutar FastAPI.
+
+
+================================================================================
+                              FIN DEL DOCUMENTO
+================================================================================
